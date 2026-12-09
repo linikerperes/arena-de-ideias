@@ -1,0 +1,35 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "author": {
+    "name": "Liniker Peres da Cunha"
+  },
+  "description": "Torneio de perspectivas especializadas simuladas para comparar solu\u00e7\u00f5es, avaliar riscos e integrar as melhores contribui\u00e7\u00f5es em uma resposta pr\u00e1tica.",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "capabilities": [
+          "Interactive"
+        ],
+        "category": "Productivity",
+        "defaultPrompt": [
+          "Use a Arena de Ideias para avaliar minha proposta.",
+          "/arena Compare as melhores solu\u00e7\u00f5es para meu problema.",
+          "/advogado Revise criticamente a \u00faltima resposta."
+        ],
+        "developerName": "Liniker Peres da Cunha",
+        "displayName": "Arena de Ideias",
+        "longDescription": "Compare perspectivas especializadas simuladas, confronte propostas, avalie crit\u00e9rios ponderados e obtenha uma s\u00edntese pr\u00e1tica. Inclui os nove comandos originais da Arena de Ideias.",
+        "shortDescription": "Torneio de especialistas"
+      }
+    }
+  },
+  "keywords": [
+    "arena",
+    "ideias",
+    "estrat\u00e9gia",
+    "decis\u00e3o",
+    "an\u00e1lise"
+  ],
+  "name": "arena-de-ideias",
+  "version": "1.1.1"
+}

@@ -1,0 +1,20 @@
+{
+  "name": "arena-de-ideias-local",
+  "interface": {
+    "displayName": "Arena de Ideias — Local"
+  },
+  "plugins": [
+    {
+      "name": "arena-de-ideias",
+      "source": {
+        "source": "local",
+        "path": "./plugins/arena-de-ideias"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}
