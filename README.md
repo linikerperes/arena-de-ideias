@@ -1,6 +1,10 @@
 # Arena de Ideias 1.1.1
 
-Compare opções no ChatGPT com perspectivas simuladas. Antes de receber nota, toda proposta precisa passar pelos requisitos obrigatórios. Se nenhuma passar, a Arena corrige e confere de novo antes de declarar uma vencedora.
+## O que é a Arena de Ideias?
+
+A Arena é uma skill que faz o ChatGPT **comparar opções antes de recomendar uma**. Pense num mini debate: uma perspectiva propõe uma saída, outra procura falhas e outra tenta simplificar. O mesmo modelo simula esses pontos de vista; não são várias IAs conversando entre si.
+
+**Requisito obrigatório é eliminatório.** Se o seu orçamento é de R$ 1.500, uma opção de R$ 2.000 fica de fora, mesmo que seja melhor nos outros critérios. Se nenhuma opção passar, a Arena diz que não há vencedora, corrige a falha e confere de novo antes de recomendar uma.
 
 ## Instalar no ChatGPT pelo celular ou computador
 
