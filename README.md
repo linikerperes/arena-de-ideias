@@ -20,6 +20,22 @@ Não precisa de Codex, Terminal nem de um projeto compartilhado.
 
 **Não apareceu a aba Skills?** A instalação depende da conta e das permissões do workspace. Para usar sem instalação, abra um chat comum, anexe o mesmo arquivo e escreva: “Use as instruções do SKILL.md anexo para conduzir a Arena neste chat.” Isso vale apenas para aquele chat. [Ajuda oficial sobre Skills](https://help.openai.com/en/articles/20001066-skills-in-chatgpt)
 
+## Instalar no Codex pelo terminal (macOS e Windows)
+
+Esta opção é para usar a Arena no **Codex do computador**. Antes, tenha o [Codex CLI](https://github.com/openai/codex#readme) e o Git instalados. Para conferir se o Codex está instalado, digite `codex --version`.
+
+1. **macOS:** aperte **⌘ + Espaço**, digite **Terminal** e pressione **Enter**. **Windows:** abra **Iniciar**, digite **PowerShell** e pressione **Enter**.
+2. Rode os comandos abaixo, um de cada vez. Só rode o segundo se o primeiro terminar sem erro:
+
+```sh
+codex plugin marketplace add linikerperes/arena-de-ideias
+codex plugin add arena-de-ideias@arena-de-ideias-local
+```
+
+3. Digite `codex` para abrir uma sessão nova e peça: “Use a Arena de Ideias para comparar duas opções.”
+
+**E no celular?** A instalação pelo terminal não aparece automaticamente no ChatGPT do celular, nem usando a mesma conta. Para usar a Arena em um chat comum no celular, siga o [passo a passo acima](#instalar-no-chatgpt-pelo-celular-ou-computador).
+
 ## Arquivos
 
 - [SKILL.md](plugins/arena-de-ideias/skills/arena-de-ideias/SKILL.md): instruções da versão 1.1.1.
