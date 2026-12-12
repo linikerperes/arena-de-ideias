@@ -83,7 +83,7 @@ O plugin não fornece busca, execução, autenticação ou outras integrações 
 
 A resposta completa e pronta para usar: código inteiro no escopo solicitado, texto final ou plano acionável. Sem lacunas escondidas em "e assim por diante". Entregue primeiro o produto, com a profundidade necessária.
 
-Quando um recurso visual ajudar a entender ou usar a resposta definitiva, complemente-a com o formato mais simples para o contexto: tabela ou matriz para comparar opções, fluxograma para mostrar etapas ou gráfico quando houver dados suficientes. Mantenha a recomendação em texto, não invente dados e dispense o visual se ele não acrescentar clareza.
+Escolha o visual pelo que o leitor precisa entender ou fazer. Use o formato mais simples que cumpra esse papel: tabela ou matriz para comparar opções, gráfico para tendências com dados suficientes, fluxograma para etapas, mapa mental para relações entre ideias ou sketchnote para revisar conceitos. Adapte ao contexto e respeite o formato pedido quando for viável. Só gere uma imagem, como um infográfico, se ela comunicar melhor que texto, tabela ou diagrama simples. Se o visual apenas repetir a resposta, dispense-o. Mantenha a conclusão e os dados essenciais em texto, sem inventar dados.
 
 **⚔️ Placar da arena**
 

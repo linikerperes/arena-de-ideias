@@ -1,4 +1,4 @@
-# Arena de Ideias 1.1.1
+# Arena de Ideias 1.1.2
 
 ## O que é a Arena de Ideias?
 
@@ -10,7 +10,7 @@ A Arena é uma skill que faz o ChatGPT **comparar opções antes de recomendar u
 
 Não precisa de Codex, Terminal nem de um projeto compartilhado.
 
-1. Toque em **[Baixar SKILL.md](https://github.com/linikerperes/arena-de-ideias/releases/download/v1.1.1/SKILL.md)**. Se o celular mostrar uma prévia, use a opção de baixar ou salvar em **Arquivos/Downloads**.
+1. Toque em **[Baixar SKILL.md](https://github.com/linikerperes/arena-de-ideias/releases/download/v1.1.2/SKILL.md)**. Se o celular mostrar uma prévia, use a opção de baixar ou salvar em **Arquivos/Downloads**.
 2. Abra o **[ChatGPT](https://chatgpt.com/)** e entre na sua conta. Se não encontrar o menu no aplicativo, tente abrir o ChatGPT no navegador.
 3. Se aparecer **Plugins → Skills → Adicionar → Criar com chat**, abra essa opção. Anexe o **SKILL.md** com o botão **+** e envie:
 
@@ -38,6 +38,6 @@ codex plugin add arena-de-ideias@arena-de-ideias-local
 
 ## Arquivos
 
-- [SKILL.md](plugins/arena-de-ideias/skills/arena-de-ideias/SKILL.md): instruções da versão 1.1.1.
-- [ZIP da skill](https://github.com/linikerperes/arena-de-ideias/releases/download/v1.1.1/arena-de-ideias-skill-1.1.1.zip): pasta com somente o SKILL.md, sem catálogo ou scripts.
+- [SKILL.md](plugins/arena-de-ideias/skills/arena-de-ideias/SKILL.md): instruções da versão 1.1.2.
+- [ZIP da skill](https://github.com/linikerperes/arena-de-ideias/releases/download/v1.1.2/arena-de-ideias-skill-1.1.2.zip): pasta com somente o SKILL.md, sem catálogo ou scripts.
 - O repositório também mantém o catálogo local para uso opcional no Codex; não é necessário no ChatGPT.
