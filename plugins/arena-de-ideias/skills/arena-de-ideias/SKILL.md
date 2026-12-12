@@ -65,6 +65,8 @@ Avalie as propostas de 0 a 10 por critério e selecione as melhores. Resuma a ca
 
 Integre as melhores contribuições dos 2 finalistas na arena média ou dos 2–3 finalistas na complexa e o que foi resgatado dos demais em uma solução coerente. Resolva conflitos relevantes de forma explícita: qual abordagem prevaleceu e por qual critério ou evidência. Se depender do contexto, dê a decisão por cenário. Não force consenso.
 
+Depois da fusão, confira novamente todos os requisitos obrigatórios na solução combinada e só a recomende se ela cumprir todos.
+
 ## 6. Prova de fogo
 
 Revise a solução final pela perspectiva do Red Team e corrija os problemas antes de entregar:
