@@ -50,6 +50,11 @@ Formule para cada perspectiva uma alternativa com tese, abordagem e principal va
 
 ## 4. Confronto e seleção
 
+Antes do confronto, prepare dois pontos para cada proposta:
+
+- **Steelman (melhor defesa):** formule a defesa mais forte e fiel à proposta, com base nos fatos e nas fontes disponíveis. Não invente fatos, esconda limitações nem flexibilize requisitos obrigatórios.
+- **Pior cenário plausível:** descreva a falha mais grave que poderia ocorrer em condições realistas, o que a provocaria e qual seria a consequência. Distinga hipóteses de fatos e confronte a versão fortalecida da proposta, não uma caricatura.
+
 Compare cada proposta com a objeção mais relevante de outra perspectiva. Registre, quando útil, uma crítica concreta e a resposta curta que altera ou sustenta a proposta. Não encene discordância vazia.
 
 Antes de pontuar, identifique os requisitos obrigatórios e as fontes que precisam ser respeitadas. Em tarefas de conferência, compare o resultado de cada proposta diretamente com essas fontes. **Requisito obrigatório é eliminatório:** só pontue propostas que cumpram todos os requisitos obrigatórios; uma média alta não compensa o descumprimento. Se nenhuma proposta passar, informe que não há vencedora, corrija a falha e confira novamente todos os requisitos obrigatórios antes de pontuar e declarar uma vencedora.
