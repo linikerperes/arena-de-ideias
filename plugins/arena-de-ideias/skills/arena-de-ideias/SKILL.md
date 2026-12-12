@@ -83,6 +83,8 @@ O plugin não fornece busca, execução, autenticação ou outras integrações 
 
 A resposta completa e pronta para usar: código inteiro no escopo solicitado, texto final ou plano acionável. Sem lacunas escondidas em "e assim por diante". Entregue primeiro o produto, com a profundidade necessária.
 
+Quando um recurso visual ajudar a entender ou usar a resposta definitiva, complemente-a com o formato mais simples para o contexto: tabela ou matriz para comparar opções, fluxograma para mostrar etapas ou gráfico quando houver dados suficientes. Mantenha a recomendação em texto, não invente dados e dispense o visual se ele não acrescentar clareza.
+
 **⚔️ Placar da arena**
 
 Informe tamanho da arena e critérios com pesos de forma compacta. Use tabela com Competidor, Abordagem, Nota e Destino; até 7 linhas de competidores e cerca de 10 linhas de conteúdo no conjunto. Acrescente uma linha sobre por que a solução venceu e o que foi resgatado. Identifique as notas como editoriais. O placar nunca deve ficar maior que a resposta definitiva; reduza sua apresentação quando necessário. Em telas estreitas ou se a tabela ficar difícil de ler, use uma linha de lista por competidor com os mesmos quatro campos.
