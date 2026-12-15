@@ -1,0 +1,44 @@
+name: Publicar Arena 3.0.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publicar-arena-3.yml']
+permissions:
+  contents: write
+jobs:
+  publicar:
+    if: github.repository == 'linikerperes/arena-de-ideias' && github.event.before == 'f4765f43cf73fed98ddf751a2f01ac7e068748f8'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: linikerperes/arena-de-ideias
+    steps:
+      - name: Preparar e verificar a versão já testada
+        run: |
+          set -euo pipefail
+          git clone --depth 2 "https://github.com/$GH_REPO.git" repo
+          cd repo
+          git checkout --detach f4765f43cf73fed98ddf751a2f01ac7e068748f8
+          python3 -B test_arena.py
+          cd plugins/arena-de-ideias/skills
+          zip -q "$GITHUB_WORKSPACE/arena-de-ideias-skill-3.0.0.zip" arena-de-ideias/{SKILL.md,arena.py}
+          cp arena-de-ideias/SKILL.md "$GITHUB_WORKSPACE/"
+      - name: Publicar e conferir os dois downloads
+        run: |
+          set -euo pipefail
+          gh release create v3.0.0 --target f4765f43cf73fed98ddf751a2f01ac7e068748f8 --latest --title "Arena de Ideias 3.0.0" --notes "Arena com 24 propostas e Arena Pro com 48. Inclui motor Python, Steelman, repescagem e auditoria. Para instalar no Terminal, consulte o README do repositório." SKILL.md arena-de-ideias-skill-3.0.0.zip
+          gh release download v3.0.0 --dir conferido
+          cmp SKILL.md conferido/SKILL.md
+          cmp arena-de-ideias-skill-3.0.0.zip conferido/arena-de-ideias-skill-3.0.0.zip
+          test "$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)" = v3.0.0
+      - name: Retirar as duas publicações anteriores mantendo o histórico de commits
+        run: |
+          set -euo pipefail
+          retirar() {
+            test "$(gh api repos/$GH_REPO/releases/tags/$1 --jq .id)" = "$2"
+            test "$(gh api repos/$GH_REPO/git/ref/tags/$1 --jq .object.sha)" = "$3"
+            gh release delete "$1" --cleanup-tag --yes
+          }
+          retirar v1.1.1 475716095 544c1af9377101b7feb27213d1ceae6aaec67d6c
+          retirar v1.1.2 479436683 3c9680d6fb64ae940cff54d4e3b0adf9e6e7ac9c
