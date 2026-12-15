@@ -164,6 +164,11 @@ def unique(items):
     return obj
 
 def main():
+    # Keep JSON pipes portable across Windows code pages and UTF-8 terminals.
+    if not sys.stdin.isatty():
+        sys.stdin.reconfigure(encoding='utf-8-sig')
+    if not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding='utf-8')
     parser=argparse.ArgumentParser()
     parser.add_argument('db')
     parser.add_argument('action',choices=['init','next','submit','status','export'])

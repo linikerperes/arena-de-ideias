@@ -64,15 +64,15 @@ class TestArena(unittest.TestCase):
     def test_restart(self):
         with tempfile.TemporaryDirectory() as d:
             def cli(*args,data={},ok=True):
-                r=subprocess.run([sys.executable,a.__file__,d+'/test.db',*args],input=json.dumps(data),text=True,capture_output=True)
+                r=subprocess.run([sys.executable,'-B',a.__file__,d+'/test.db',*args],input=json.dumps(data,ensure_ascii=False),encoding='utf-8',capture_output=True)
                 self.assertEqual(r.returncode==0,ok,r.stderr)
                 if ok:return json.loads(r.stdout)
-            cli('init',data={'task':'teste'})
+            cli('init',data={'task':'Ação e revisão 🏆'})
             row={'C01':batch(a.new('teste'))['C01']}
             cli('submit','--stage','0-proposta',data=row)
             cli('submit','--stage','0-proposta',data=row,ok=False)
             cli('submit','--stage','4-notas',data=row,ok=False)
             self.assertEqual(len(cli('next')['pendentes']),23)
             cli('init',data={'task':'outro'},ok=False)
-            self.assertEqual(cli('export')['task'],'teste')
+            self.assertEqual(cli('export')['task'],'Ação e revisão 🏆')
 if __name__=='__main__':unittest.main()
