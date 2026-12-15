@@ -7,6 +7,53 @@ Compare soluções com critérios claros e descubra quando a recomendação muda
 | Arena, avalie minha proposta | 24 | 24 → 12 → 6 → 3 |
 | Arena Pro, compare esses planos | 48 | 48 → 24 → 12 → 6 → 3 |
 
+## Instalação pelo celular
+
+**Comece pelo iPhone ou Android, mesmo que nunca tenha usado a Arena no computador.** Abra esta página no Safari ou Chrome e escolha o serviço que você usa. Cada conta tem sua própria instalação. Você não precisa de Terminal, Python nem de uma conta no GitHub.
+
+### Qual arquivo baixar?
+
+- **Gemini e ChatGPT** — [Baixar SKILL.md](https://github.com/linikerperes/arena-de-ideias/releases/latest/download/SKILL.md) com as instruções da Arena.
+- **Claude** — [Abrir a versão mais recente](https://github.com/linikerperes/arena-de-ideias/releases/latest). Em **Assets**, toque no arquivo que começa com `arena-de-ideias-skill-` e termina em `.zip`. Mantenha o ZIP fechado. Ignore os arquivos **Source code**.
+
+Se aparecer uma prévia, use **Compartilhar → Salvar em Arquivos** no iPhone ou **Baixar** no Android. Procure o arquivo em **Downloads**. Confira o conteúdo antes de importar.
+
+### ChatGPT
+
+1. Entre no [ChatGPT](https://chatgpt.com/) pelo navegador e abra **Plugins → Skills (Habilidades)**.
+2. Selecione **Adicionar → Enviar do computador**. Se o seletor de arquivos abrir, escolha `SKILL.md` em **Downloads**. Se a interface exigir um pacote, use o ZIP da skill indicado acima.
+3. Aguarde a análise e confira se **Arena de Ideias** aparece na lista de habilidades instaladas.
+
+O envio pelo celular depende da conta, das permissões e da interface. Se o menu não aparecer, tente **Solicitar site para computador** no navegador. Se a opção continuar ausente, consulte a [ajuda do ChatGPT](https://help.openai.com/pt-br/articles/20001066-skills-in-chatgpt) ou use a alternativa no fim desta seção.
+
+### Gemini
+
+1. Abra [Habilidades do Gemini](https://gemini.google.com/customize/skills) **no navegador**. O envio de arquivos para criar uma habilidade é feito na versão web.
+2. Toque em **Criar → Fazer upload** e escolha `SKILL.md`.
+3. Confira o nome `arena-de-ideias`, salve e abra uma conversa na mesma conta Google.
+
+[Ajuda do Gemini](https://support.google.com/gemini/answer/17094296?hl=pt-BR)
+
+### Claude
+
+1. Entre em [Plugins do Claude](https://claude.ai/plugins) pelo navegador.
+2. Toque em **Adicionar → Fazer upload de plugin**, selecione o ZIP da Arena e confirme o envio.
+3. Confira se a Arena aparece como **Adicionada**. Se a conta mostrar **Personalizar**, procure **Skills → + → Criar skill → Fazer upload**.
+
+Se a função estiver indisponível, confira **Configurações → Capacidades → Criar e editar arquivos** e as permissões da conta. A interface móvel pode variar. [Ajuda do Claude](https://support.claude.com/en/articles/12512180-use-skills-in-claude)
+
+### Como testar
+
+Abra uma nova conversa na mesma conta e envie um dos pedidos abaixo.
+
+> Arena, compare oferecer 10% de desconto ou frete grátis em uma venda de R$ 200 com frete de R$ 15.
+
+> Arena Pro, avalie a mesma decisão considerando margem, conversão e recompra.
+
+Confira o placar. **24 e 48 são metas de propostas**. A quantidade de agentes independentes depende do serviço. O arquivo `SKILL.md` sozinho fornece as instruções. O ZIP também inclui o motor Python, cuja execução depende dos recursos disponíveis.
+
+**Sem a opção de instalar?** Anexe o arquivo `SKILL.md` a uma conversa ou cole o conteúdo e escreva “Use estas instruções da Arena de Ideias para avaliar meu pedido”. Isso vale apenas para aquela conversa.
+
 ## Instalação global e atualização
 
 Use uma conta comum. O comando baixa a Arena para Claude Code, Gemini CLI e Codex e verifica as três cópias. Repita para buscar a versão atual. Não precisa de Git. Os aplicativos devem ser instalados separadamente.
