@@ -1,0 +1,35 @@
+name: Concluir publicação da Arena 3.0.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publicar-301.yml']
+permissions:
+  contents: write
+jobs:
+  publicar:
+    if: github.repository == 'linikerperes/arena-de-ideias' && github.event.before == '1203727ccd841c14447e49950e9e68480966b93a'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1203727ccd841c14447e49950e9e68480966b93a
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Conferir código testado e publicar os downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git diff --exit-code 1bfb9e2f31d508b0554f298c97f9b4b6f388d522 HEAD -- . ':(exclude)README.md'
+          python3 -B -m unittest discover
+          (cd plugins/arena-de-ideias/skills && zip -q "$GITHUB_WORKSPACE/arena-de-ideias-skill-3.0.1.zip" arena-de-ideias/{SKILL.md,arena.py})
+          cp plugins/arena-de-ideias/skills/arena-de-ideias/SKILL.md .
+          files=(SKILL.md arena-de-ideias-skill-3.0.1.zip instalar.ps1 instalar.sh)
+          gh release create v3.0.1 --target 1203727ccd841c14447e49950e9e68480966b93a --latest --title 'Arena de Ideias 3.0.1' --notes 'Instalação pelo celular, Windows, macOS e Linux. Consulte os passos para cada plataforma no [guia de instalação](https://github.com/linikerperes/arena-de-ideias#readme). Inclui correções de codificação e verificação das três instalações locais.' "${files[@]}"
+          gh release download v3.0.1 --dir conferir
+          for file in "${files[@]}"; do cmp "$file" "conferir/$file"; done
+          test "$(gh api repos/$GITHUB_REPOSITORY/releases/latest --jq .tag_name)" = v3.0.1
+          test "$(gh api repos/$GITHUB_REPOSITORY/releases/tags/v3.0.0 --jq .id)" = 483265630
+          test "$(gh api repos/$GITHUB_REPOSITORY/git/ref/tags/v3.0.0 --jq .object.sha)" = f4765f43cf73fed98ddf751a2f01ac7e068748f8
+          gh release delete v3.0.0 --cleanup-tag --yes
