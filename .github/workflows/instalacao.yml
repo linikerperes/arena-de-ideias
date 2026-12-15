@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, macos-15, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     steps:
@@ -39,29 +39,3 @@ jobs:
           export HOME="$RUNNER_TEMP/arena-home"
           sh instalar.sh
           test -f "$HOME/.agents/skills/arena-de-ideias/arena.py"
-  publicar:
-    if: github.repository == 'linikerperes/arena-de-ideias' && github.event.before == '2cc403adf35459341b409eeddf5e9243ca000d4f'
-    needs: testar
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Publicar 3.0.1 após validar as três plataformas
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          (cd plugins/arena-de-ideias/skills && zip -q "$GITHUB_WORKSPACE/arena-de-ideias-skill-3.0.1.zip" arena-de-ideias/{SKILL.md,arena.py})
-          cp plugins/arena-de-ideias/skills/arena-de-ideias/SKILL.md .
-          files=(SKILL.md arena-de-ideias-skill-3.0.1.zip instalar.ps1 instalar.sh)
-          gh release create v3.0.1 --target "$GITHUB_SHA" --latest --title 'Arena de Ideias 3.0.1' --notes 'Instalação por PowerShell ou Terminal para Windows, macOS e Linux. Veja os comandos no README. Inclui backup, verificação e suporte a acentos e emojis no motor Python.' "${files[@]}"
-          gh release download v3.0.1 --dir conferir
-          for file in "${files[@]}"; do cmp "$file" "conferir/$file"; done
-          test "$(gh api repos/$GITHUB_REPOSITORY/releases/latest --jq .tag_name)" = v3.0.1
-          test "$(gh api repos/$GITHUB_REPOSITORY/releases/tags/v3.0.0 --jq .id)" = 483265630
-          test "$(gh api repos/$GITHUB_REPOSITORY/git/ref/tags/v3.0.0 --jq .object.sha)" = f4765f43cf73fed98ddf751a2f01ac7e068748f8
-          gh release delete v3.0.0 --cleanup-tag --yes
