@@ -169,6 +169,8 @@ def main():
         sys.stdin.reconfigure(encoding='utf-8-sig')
     if not sys.stdout.isatty():
         sys.stdout.reconfigure(encoding='utf-8')
+    if not sys.stderr.isatty():
+        sys.stderr.reconfigure(encoding='utf-8', errors='backslashreplace')
     parser=argparse.ArgumentParser()
     parser.add_argument('db')
     parser.add_argument('action',choices=['init','next','submit','status','export'])
