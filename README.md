@@ -1,4 +1,4 @@
-# Arena de Ideias 3.0.0
+# Arena de Ideias 3.0.1
 
 Compare soluções com critérios claros e descubra quando a recomendação mudaria.
 

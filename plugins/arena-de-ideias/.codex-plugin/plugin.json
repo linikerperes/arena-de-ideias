@@ -15,7 +15,7 @@
     "shortDescription": "Torneio de especialistas"
   },
   "name": "arena-de-ideias",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Arena 24 e Arena Pro 48 com estratégias distintas, repescagem, Steelman e comparação cega. Motor local opcional em Python.",
   "author": {
     "name": "Liniker Peres da Cunha"
