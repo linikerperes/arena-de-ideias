@@ -1,0 +1,41 @@
+name: Instalação multiplataforma
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  testar:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Windows PowerShell 5.1
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $env:USERPROFILE = Join-Path $env:RUNNER_TEMP 'arena-home'
+          $env:HOME = $env:USERPROFILE
+          & ([scriptblock]::Create((Get-Content instalar.ps1 -Raw)))
+          if (!(Test-Path "$env:USERPROFILE\.agents\skills\arena-de-ideias\arena.py")) { throw 'Falta arena.py' }
+      - name: PowerShell 7
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:USERPROFILE = Join-Path $env:RUNNER_TEMP 'arena-home'
+          $env:HOME = $env:USERPROFILE
+          ./instalar.ps1
+      - name: Terminal
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          export HOME="$RUNNER_TEMP/arena-home"
+          sh instalar.sh
+          test -f "$HOME/.agents/skills/arena-de-ideias/arena.py"

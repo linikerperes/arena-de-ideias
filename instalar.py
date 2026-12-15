@@ -1,6 +1,8 @@
 """Instala a Arena para o usuário atual. Python 3.9+, sem dependências."""
 import argparse
 import os
+import platform
+import sys
 from pathlib import Path
 import shutil
 import tempfile
@@ -14,16 +16,16 @@ FILES = ('SKILL.md', 'arena.py')
 
 def install(home, app, verify=False):
     dest = home / TARGETS[app] / 'skills' / NAME
-    if dest.is_symlink() or (dest.exists() and not dest.is_dir()):
+    if dest.is_symlink() or getattr(dest, 'is_junction', lambda: False)() or (dest.exists() and not dest.is_dir()):
         raise ValueError(f'Destino personalizado preservado em {dest}')
     if all((dest / f).is_file() and (dest / f).read_bytes() == (SOURCE / f).read_bytes() for f in FILES):
-        print(f'{app} • V3 verificada em {dest}')
+        print(f'{app} - V3 verificada em {dest}')
         return
     if verify:
         raise ValueError(f'Instalação ausente ou diferente em {dest}')
     if dest.exists():
         md = dest / 'SKILL.md'
-        if not md.is_file() or 'name: arena-de-ideias' not in md.read_text()[:300]:
+        if not md.is_file() or 'name: arena-de-ideias' not in md.read_text(encoding='utf-8').splitlines()[:8]:
             raise ValueError(f'Pasta desconhecida preservada em {dest}')
     dest.parent.mkdir(parents=True, exist_ok=True)
     backup = None
@@ -43,7 +45,7 @@ def install(home, app, verify=False):
             if backup:
                 backup.rename(dest)
             raise
-    print(f'{app} • V3 instalada em {dest}')
+    print(f'{app} - V3 instalada em {dest}')
 
 
 if __name__ == '__main__':
@@ -53,13 +55,16 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if set(args.apps) - TARGETS.keys():
         parser.error('Use claude, gemini ou codex')
-    if os.geteuid() == 0:
+    if hasattr(os, 'geteuid') and os.geteuid() == 0:
         parser.error('Execute sem sudo')
+    if sys.version_info < (3, 9):
+        parser.error('Use Python 3.9 ou superior')
+    print(f'Arena V3 | {platform.system()} | Python {platform.python_version()}')
     failed = False
     for app in dict.fromkeys(args.apps or TARGETS):
         try:
             install(Path.home(), app, args.verificar)
         except (ValueError, OSError) as exc:
-            print(f'{app} • {exc}')
+            print(f'{app} - {exc}')
             failed = True
     raise SystemExit(int(failed))
