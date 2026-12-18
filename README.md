@@ -1,6 +1,6 @@
-# Arena de Ideias 3.2.0
+# Arena de Ideias 4.0.0
 
-**Última atualização: 18/12/2026** · [Baixar esta versão](https://github.com/linikerperes/arena-de-ideias/releases/tag/v3.2.0)
+**Última atualização: 18/12/2026** · [Baixar esta versão](https://github.com/linikerperes/arena-de-ideias/releases/tag/v4.0.0)
 
 Compare soluções com critérios claros e descubra quando a recomendação mudaria.
 
@@ -9,7 +9,17 @@ Compare soluções com critérios claros e descubra quando a recomendação muda
 | Arena, avalie minha proposta | 24 | 24 → 12 → 6 → 3 |
 | Arena Pro, compare esses planos | 48 | 48 → 24 → 12 → 6 → 3 |
 
-## Um agente por proposta na versão 3.2.0
+## O que muda na 4.0
+
+A Arena separa **quantos agentes participaram** de **quantas formas de resolver o problema apareceram**. Trocar o nome de uma solução não conta como outra abordagem.
+
+1. **Distribuir as missões.** As escolas convencional, simplificação, disruptiva, inversão, interdisciplinar e experimental recebem quatro missões cada (oito na Pro). As restrições servem para explorar caminhos, não para relaxar os requisitos.
+2. **Auditar sem autoria.** Um avaliador diferente dos autores recebe os textos embaralhados, identifica o mecanismo principal e registra se cada ideia é viável. O motor calcula as contagens; ele não interpreta o texto nem chama modelos.
+3. **Rever as redundâncias.** Preserva-se um representante por família. Os demais autores recebem uma tentativa de mudar o mecanismo, sem criar vagas. Em ambientes que encerram as instâncias, peça a cada autor uma revisão condicional antes de liberá-lo. Registre-a no campo opcional de texto `reserva`. O motor a encaminha somente se a vaga entrar em divergência. Sem alternativa defensável, mantenha a original. Uma segunda leitura verifica as revisões. As versões substituídas ficam disponíveis na síntese.
+4. **Proteger alternativas viáveis.** Antes da semifinal, até metade das vagas pode preservar líderes de famílias viáveis que estejam no máximo um ponto abaixo da nota de corte por mérito. Falha fatal continua eliminatória. Não há bônus de originalidade na semifinal ou na final.
+5. **Conferir o placar.** Veja famílias totais e viáveis, concentração na maior família, pares que usam o mesmo mecanismo, revisões solicitadas e aceitas. Nenhum mínimo artificial de famílias. A classificação é editorial, não prova de qualidade.
+
+## Um agente por proposta
 
 Cada competidor é uma **nova instância em contexto isolado**. Um agente não pode ocupar duas vagas, mesmo em lotes diferentes. O coordenador, o juiz e o auditor não contam. Modelos iguais podem chegar a ideias parecidas.
 
@@ -19,7 +29,9 @@ Com quatro vagas simultâneas **para competidores**, a Arena precisa de 6 lotes 
 
 - Na coleta, `python3 arena.py BASE next --lote 4` mostra até quatro vagas pendentes, sem reservá-las. Ajuste o tamanho à capacidade disponível. Um único coordenador envia as propostas via `submit`; cada envio aceito registra um lote. Use `status` para ver quantos agentes foram declarados, o tamanho dos lotes e quantos faltam. Retome a mesma base sem repetir os IDs aceitos.
 - Em cada proposta, o coordenador registra `origem` (ID real da instância, sem o número do lote) e `isolado: true` somente após conferir a criação e a entrega. O motor rejeita origens repetidas, o marcador `local` e a falta de confirmação de isolamento. Ele não cria agentes nem autentica sozinho as chamadas do aplicativo.
-- Bases anteriores à versão 3.2 ficam disponíveis para `status` e `export`. Para aplicar a regra nova, comece com uma base nova.
+- Após a coleta, `next` abre `mapa`. Envie por código anônimo os campos `auditor`, `familia` (chave estável), `mecanismo`, `viavel` (booleano) e `forca` (0–10). Use um único avaliador por mapa, distinto dos autores. Nunca lhe passe o histórico ou as escolas.
+- Em `divergencia`, por ID solicitado, envie `origem` do mesmo autor, `tese`, `premissa`, `teste` e `motivo`. Em `remapa`, use os campos do primeiro mapa, reaproveite o catálogo para mecanismos conhecidos e mantenha os rótulos dos representantes. Sem redundância o motor segue direto à crítica. Os mapas são avaliações, não uma comparação de palavras-chave.
+- Bases anteriores à 4.0 permitem apenas `status` e `export` com este motor. Inicie outra base para a 4.0; para concluir uma rodada anterior, use o motor compatível com ela.
 
 ### Recursos mantidos da versão 3.1.0
 

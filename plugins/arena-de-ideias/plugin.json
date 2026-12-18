@@ -3,7 +3,7 @@
   "author": {
     "name": "Liniker Peres da Cunha"
   },
-  "description": "Arena com 24 agentes distintos e Arena Pro com 48. Uma proposta por agente, repescagem e auditoria de compreensão.",
+  "description": "Arena 4.0: 24 ou 48 agentes distintos, auditoria de diversidade, divergência, repescagem e teste de compreensão às cegas.",
   "extensions": {
     "com.openai": {
       "interface": {
@@ -18,7 +18,7 @@
         ],
         "developerName": "Liniker Peres da Cunha",
         "displayName": "Arena de Ideias",
-        "longDescription": "Exige 24 ou 48 agentes distintos, em lotes se necessário. O motor verifica os IDs declarados. Sem agentes suficientes, a coleta fica parcial, sem vencedora.",
+        "longDescription": "Distribui 24 ou 48 autores isolados em seis escolas. Um avaliador agrupa mecanismos sem ver a autoria. A Arena revisa redundâncias e protege soluções viáveis nos primeiros cortes.",
         "shortDescription": "Torneio de especialistas"
       }
     }
@@ -31,5 +31,5 @@
     "análise"
   ],
   "name": "arena-de-ideias",
-  "version": "3.2.0"
+  "version": "4.0.0"
 }

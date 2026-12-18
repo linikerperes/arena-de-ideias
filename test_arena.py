@@ -12,6 +12,10 @@ def batch(s):
     rows={}
     for i,k in enumerate(a.targets(s)):
         v={f:f+' '+k for f in a.FIELDS[p].split()}
+        if p in a.MAPS:
+            v.update(auditor='reviewer-99',familia='via-'+s['labels'][k],viavel=True,forca=8)
+        if p=='divergencia':
+            v.update(origem=a.past(s,'proposta')[k]['origem'])
         if p=='proposta': v.update(origem=f'fixture-agent-{i+1:02d}',isolado=True)
         if 'gravidade' in v: v['gravidade']='nenhuma'
         if p in ('notas','comparar'): v['notas']=dict.fromkeys(s['weights'],8)
@@ -60,7 +64,7 @@ class TestArena(unittest.TestCase):
                         accepted.extend(ids)
                         s=json.loads(json.dumps(s))
                     self.assertEqual(accepted,list(proposals))
-                    self.assertEqual(s['stage'],'critica')
+                    self.assertEqual(s['stage'],'mapa')
                     status=a.summary(s)
                     self.assertEqual(status['coleta'],'completa')
                     self.assertEqual(status['agentes_distintos_declarados'],n)
