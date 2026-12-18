@@ -3,7 +3,7 @@
   "author": {
     "name": "Liniker Peres da Cunha"
   },
-  "description": "Arena 24 e Arena Pro 48 com estratégias distintas, repescagem, Steelman e comparação cega. Motor local opcional em Python.",
+  "description": "Arena com 24 agentes distintos e Arena Pro com 48. Uma proposta por agente, repescagem e auditoria de compreensão.",
   "extensions": {
     "com.openai": {
       "interface": {
@@ -18,7 +18,7 @@
         ],
         "developerName": "Liniker Peres da Cunha",
         "displayName": "Arena de Ideias",
-        "longDescription": "Coordena propostas em lotes, com agentes separados quando disponíveis. O motor Python registra rodadas em SQLite e calcula notas. Sem execução local, informa o modo manual e suas limitações.",
+        "longDescription": "Exige 24 ou 48 agentes distintos, em lotes se necessário. O motor verifica os IDs declarados. Sem agentes suficientes, a coleta fica parcial, sem vencedora.",
         "shortDescription": "Torneio de especialistas"
       }
     }
@@ -31,5 +31,5 @@
     "análise"
   ],
   "name": "arena-de-ideias",
-  "version": "3.1.0"
+  "version": "3.2.0"
 }

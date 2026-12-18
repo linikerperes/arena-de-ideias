@@ -1,7 +1,7 @@
 """Arena de Ideias • Python 3.9+. Local coordinator, no model or network calls."""
-import argparse, json, math, os, random, secrets, sqlite3, sys
+import argparse, json, math, os, random, re, secrets, sqlite3, sys, unicodedata
 
-VERSION = '3.1.0'
+VERSION = '3.2.0'
 UPDATED = '2026-12-18'
 
 AXES = [
@@ -33,7 +33,7 @@ def new(task, pro=False, seed=None, baseline='', weights=None):
                 cards[ids[len(cards)]]=[GROUPS[len(cards)%6]]+card
             if len(cards)==n: break
     return dict(version=3,task=task,baseline=baseline,weights=w,seed=seed,cards=cards,
-                alive=ids,stage='proposta',rnd=0,history=[],rows={},pairs={},labels={})
+                alive=ids,stage='proposta',rnd=0,lotes=[],history=[],rows={},pairs={},labels={})
 
 def shuffle(s,items):
     a=list(items)
@@ -88,7 +88,33 @@ def validate_comprehension(cases):
         check(case.get('resultado') in ('passou','falhou','inconclusivo'),'resultado de compreensão inválido')
         check(case['modo']!='local' or case['resultado']!='passou','revisão local não comprova teste às cegas')
 
+def agent_key(value):
+    # Compare canonical instance IDs, not aliases or proposal labels.
+    key=unicodedata.normalize('NFKC',value).strip().casefold()
+    parts=re.findall(r'[^\W_]+',key)
+    check(parts and all(c.isprintable() and not c.isspace() for c in key)
+          and not any(c in key for c in '<>{}[]')
+          and not re.fullmatch(r'/?(?:root|c[0-9]+|p[0-9]+)',key)
+          and not any(re.fullmatch(r'(?:local|simulad[oa]|simula[cç][aã]o|simulated|simulation|'
+                                   r'sim|coordenador|coordinator|self|unknown|null|none|placeholder)\d*',part)
+                      for part in parts),
+          'origem inválida: use o ID real do agente, não simulação ou ID da proposta')
+    return key
+
+def require_protocol(s):
+    check('lotes' in s,'base anterior à 3.2: consulte status/export e inicie uma nova base')
+
+def check_authors(rows):
+    # Validate the whole collection before storing any part of this batch.
+    seen={}
+    for slot,row in rows.items():
+        check(row.get('isolado') is True,'contexto isolado obrigatório: '+slot)
+        key=agent_key(row['origem'])
+        check(key not in seen,f'agente repetido: {seen.get(key)} e {slot}')
+        seen[key]=slot
+
 def submit(s,batch):
+    require_protocol(s)
     phase=s['stage']
     check(isinstance(batch,dict) and batch,'lote vazio')
     for k,v in batch.items():
@@ -104,6 +130,9 @@ def submit(s,batch):
         if phase=='auditoria':
             check(type(v.get('aprovada')) is bool,'informe aprovada')
             validate_comprehension(v.get('compreensao'))
+    if phase=='proposta':
+        check_authors({**s['rows'],**batch})
+        s['lotes'].append(list(batch))
     s['rows'].update(batch)
     if len(s['rows'])!=len(targets(s)): return
     h=dict(stage=phase,rnd=s['rnd'],rows=s['rows'],labels=s['labels'],pairs=s['pairs'])
@@ -151,11 +180,21 @@ def submit(s,batch):
 def solution(s):
     return next(h['rows']['final']['texto'] for h in reversed(s['history']) if h['stage'] in ('sintese','correcao'))
 
-def brief(s):
+def brief(s,limit=None):
+    require_protocol(s)
     phase=s['stage']
+    if limit is not None:
+        check(phase=='proposta' and type(limit) is int and limit>0,
+              '--lote exige inteiro positivo na etapa proposta')
     pending=[k for k in targets(s) if k not in s['rows']]
     out=dict(etapa=phase,rodada=s['rnd']+1,pendentes=pending,tarefa=s['task'],pesos=s['weights'],
              campos=FIELDS.get(phase,''))
+    if phase=='proposta':
+        out.update(lote=len(s['lotes'])+1, faltam=len(pending),
+                   regra='Um agente novo por ID; origem = ID da instância, isolado = true.')
+        out['campos']+=' isolado'
+        pending=pending[:limit]
+        out['pendentes']=pending
     if phase in ('notas','comparar'): out['campos']+=' notas'
     if phase=='notas': out['campos']+=' aproveitar'
     if phase=='auditoria': out['campos']+=' aprovada compreensao'
@@ -184,7 +223,14 @@ def brief(s):
 def summary(s):
     proposals=next((h['rows'] for h in s['history'] if h['stage']=='proposta'),s['rows'] if s['stage']=='proposta' else {})
     origins=[v['origem'] for v in proposals.values()]
-    return dict(versao=VERSION,atualizacao=UPDATED,modo=len(s['cards']),recebidas=len(origins),origens_declaradas=sorted(set(origins)),
+    legacy='lotes' not in s
+    n=len(s['cards'])
+    distinct=None if legacy else len({agent_key(o) for o in origins})
+    return dict(versao=VERSION,atualizacao=UPDATED,modo=n,recebidas=len(origins),
+                coleta='legado' if legacy else ('completa' if distinct==n else 'parcial'),
+                agentes_distintos_declarados=distinct, faltam=None if legacy else n-distinct,
+                lotes=None if legacy else [len(ids) for ids in s['lotes']],
+                origens_declaradas=sorted(set(origins)),
                 locais=origins.count('local'),etapa=s['stage'],ativos=s['alive'],vencedor=s.get('winner'),
                 cortes=[{k:v for k,v in h.items() if k not in ('rows','labels','pairs','resgates')}
                         for h in s['history'] if 'ranking' in h])
@@ -209,7 +255,9 @@ def main():
     parser.add_argument('--pro',action='store_true')
     parser.add_argument('--seed',type=int)
     parser.add_argument('--stage')
+    parser.add_argument('--lote',type=int,help='limite de novas propostas exibidas por next')
     args=parser.parse_args()
+    check(args.lote is None or args.action=='next','use --lote somente com next')
     os.umask(0o077)
     if args.action!='init': check(os.path.isfile(args.db),'base ausente')
     data=json.load(sys.stdin,object_pairs_hook=unique) if args.action in ('init','submit') else None
@@ -226,7 +274,7 @@ def main():
                 check(args.stage==str(len(s['history']))+'-'+s['stage'],'etapa incorreta, consulte next')
                 submit(s,data)
                 db.execute('UPDATE arena SET state=?',(json.dumps(s),))
-    result=s if args.action=='export' else brief(s) if args.action=='next' else summary(s)
+    result=s if args.action=='export' else brief(s,args.lote) if args.action=='next' else summary(s)
     if args.action!='export': result['token']=str(len(s['history']))+'-'+s['stage']
     print(json.dumps(result,ensure_ascii=False,indent=2))
 

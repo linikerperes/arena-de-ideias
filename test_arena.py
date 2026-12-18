@@ -12,6 +12,7 @@ def batch(s):
     rows={}
     for i,k in enumerate(a.targets(s)):
         v={f:f+' '+k for f in a.FIELDS[p].split()}
+        if p=='proposta': v.update(origem=f'fixture-agent-{i+1:02d}',isolado=True)
         if 'gravidade' in v: v['gravidade']='nenhuma'
         if p in ('notas','comparar'): v['notas']=dict.fromkeys(s['weights'],8)
         if p=='notas': v['aproveitar']=[]
@@ -34,6 +35,94 @@ class TestArena(unittest.TestCase):
         self.assertEqual(version.strip(),f'Arena de Ideias {a.VERSION} | {a.UPDATED}')
         status=a.summary(a.new('teste'))
         self.assertEqual((status['versao'],status['atualizacao']),(a.VERSION,a.UPDATED))
+
+    def test_distinct_agents_in_batches(self):
+        for pro,n in ((False,24),(True,48)):
+            for width in (1,4,7,n):
+                with self.subTest(pro=pro,width=width):
+                    s=a.new('teste',pro,7)
+                    proposals=batch(s)
+                    accepted=[]
+                    while len(accepted)<n:
+                        info=a.summary(s)
+                        self.assertEqual((s['stage'],info['coleta']),('proposta','parcial'))
+                        self.assertIsNone(info['vencedor'])
+                        self.assertEqual(info['agentes_distintos_declarados'],len(accepted))
+                        b=a.brief(s,width)
+                        self.assertIn('isolado',b['campos'])
+                        self.assertEqual(b['faltam'],n-len(accepted))
+                        self.assertEqual(b['lote'],len(s['lotes'])+1)
+                        ids=b['pendentes']
+                        self.assertEqual(ids,list(b['trabalhos']))
+                        self.assertEqual(len(ids),min(width,n-len(accepted)))
+                        self.assertEqual(b,a.brief(s,width))  # No reservation on read.
+                        a.submit(s,{k:proposals[k] for k in ids})
+                        accepted.extend(ids)
+                        s=json.loads(json.dumps(s))
+                    self.assertEqual(accepted,list(proposals))
+                    self.assertEqual(s['stage'],'critica')
+                    status=a.summary(s)
+                    self.assertEqual(status['coleta'],'completa')
+                    self.assertEqual(status['agentes_distintos_declarados'],n)
+                    self.assertEqual(status['faltam'],0)
+                    self.assertEqual(status['lotes'],[min(width,n-i) for i in range(0,n,width)])
+                    self.assertNotIn('fixture-agent',json.dumps(a.brief(s)))
+                    with self.assertRaises(ValueError): a.brief(s,width)
+
+    def test_four_agents_cannot_fill_the_draw(self):
+        for pro in (False,True):
+            s=a.new('teste',pro,7)
+            rows=batch(s)
+            for i,row in enumerate(rows.values()):
+                row['origem']='agent-%d'%(i%4)
+            before=json.dumps(s)
+            with self.assertRaisesRegex(ValueError,'agente repetido'): a.submit(s,rows)
+            self.assertEqual(json.dumps(s),before)
+            a.submit(s,dict(list(rows.items())[:4]))
+            before=json.dumps(s)
+            with self.assertRaisesRegex(ValueError,'agente repetido'):
+                a.submit(s,dict(list(rows.items())[4:8]))
+            self.assertEqual(json.dumps(s),before)
+            self.assertEqual(a.summary(s)['faltam'],44 if pro else 20)
+
+    def test_agent_identity_after_partial_submission(self):
+        s=a.new('teste')
+        rows=batch(s)
+        a.submit(s,{'C01':rows['C01']})
+        for alias in ('fixture-agent-01',' FIXTURE-AGENT-01 ','ｆixture-agent-01'):
+            with self.assertRaisesRegex(ValueError,'agente repetido'):
+                a.submit(s,{'C02':rows['C02'],'C03':dict(rows['C03'],origem=alias)})
+            self.assertEqual(s['lotes'],[['C01']])
+            self.assertEqual(list(s['rows']),['C01'])
+        a.submit(s,{'C02':rows['C02'],'C03':rows['C03']})
+        self.assertEqual(a.summary(s)['lotes'],[1,2])
+
+    def test_requires_real_origin_and_declared_isolation(self):
+        s=a.new('teste')
+        row=batch(s)['C01']
+        for origin in ('local','Local-1','simulado','simulação-23','C01','p12','/root',
+                       '<id>','persona local','',None,'a\u200bb'):
+            with self.subTest(origin=origin), self.assertRaises(ValueError):
+                a.submit(s,{'C01':dict(row,origem=origin)})
+        for isolated in (False,1,'true',None):
+            with self.assertRaisesRegex(ValueError,'isolado'):
+                a.submit(s,{'C01':dict(row,isolado=isolated)})
+        del row['isolado']
+        with self.assertRaisesRegex(ValueError,'isolado'):
+            a.submit(s,{'C01':row})
+        self.assertEqual(s['rows'],{})
+        self.assertEqual(s['lotes'],[])
+        for invalid in (True,0,-1,0.5):
+            with self.assertRaises(ValueError): a.brief(s,invalid)
+
+    def test_legacy_is_read_only(self):
+        s=a.new('antiga')
+        del s['lotes']
+        s['rows']['C01']=dict(origem='local',tese='t',premissa='p',teste='x')
+        self.assertEqual(a.summary(s)['coleta'],'legado')
+        self.assertIsNone(a.summary(s)['agentes_distintos_declarados'])
+        with self.assertRaisesRegex(ValueError,'base anterior'): a.brief(s)
+        with self.assertRaisesRegex(ValueError,'base anterior'): a.submit(s,{'C02':batch(s)['C02']})
 
     def test_normal(self): self.run_mode(False)
     def test_pro(self): self.run_mode(True)
@@ -196,6 +285,16 @@ class TestArena(unittest.TestCase):
             cli('submit','--stage','0-proposta',data=row,ok=False)
             cli('submit','--stage','4-notas',data=row,ok=False)
             self.assertEqual(len(cli('next')['pendentes']),23)
+            b=cli('next','--lote','4')
+            self.assertEqual(b['pendentes'],['C02','C03','C04','C05'])
+            cli('next','--lote','0',ok=False)
+            cli('submit','--stage',b['token'],data={'C02':row['C01']},ok=False)
+            self.assertEqual(cli('next','--lote','4'),b)
+            rows=batch(a.new('teste'))
+            cli('submit','--stage',b['token'],data={k:rows[k] for k in b['pendentes']})
+            self.assertEqual(cli('status')['lotes'],[1,4])
+            self.assertEqual(cli('status')['faltam'],19)
+            self.assertEqual(cli('export')['lotes'],[['C01'],b['pendentes']])
             cli('init',data={'task':'outro'},ok=False)
             self.assertEqual(cli('export')['task'],'Ação e revisão 🏆')
 if __name__=='__main__':unittest.main()

@@ -1,15 +1,27 @@
-# Arena de Ideias 3.1.0
+# Arena de Ideias 3.2.0
 
-**Última atualização: 18/12/2026** · [Baixar esta versão](https://github.com/linikerperes/arena-de-ideias/releases/tag/v3.1.0)
+**Última atualização: 18/12/2026** · [Baixar esta versão](https://github.com/linikerperes/arena-de-ideias/releases/tag/v3.2.0)
 
 Compare soluções com critérios claros e descubra quando a recomendação mudaria.
 
-| Pedido | Propostas previstas | Cortes |
+| Pedido | Agentes distintos exigidos | Cortes |
 | --- | ---: | --- |
 | Arena, avalie minha proposta | 24 | 24 → 12 → 6 → 3 |
 | Arena Pro, compare esses planos | 48 | 48 → 24 → 12 → 6 → 3 |
 
-## Novidades da versão 3.1.0
+## Um agente por proposta na versão 3.2.0
+
+Cada competidor é uma **nova instância em contexto isolado**. Um agente não pode ocupar duas vagas, mesmo em lotes diferentes. O coordenador, o juiz e o auditor não contam. Modelos iguais podem chegar a ideias parecidas.
+
+Com quatro vagas simultâneas **para competidores**, a Arena precisa de 6 lotes de 4 agentes novos; a Pro, de 12. O coordenador aguarda as entregas, registra o lote e libera as vagas antes de convocar novos agentes. Se o serviço permitir criar só quatro competidores no total, o placar fica em **4/24 ou 4/48, coleta parcial**. Não há simulação de vagas, classificação ou vencedora até completar a coleta.
+
+### Uso do motor
+
+- Na coleta, `python3 arena.py BASE next --lote 4` mostra até quatro vagas pendentes, sem reservá-las. Ajuste o tamanho à capacidade disponível. Um único coordenador envia as propostas via `submit`; cada envio aceito registra um lote. Use `status` para ver quantos agentes foram declarados, o tamanho dos lotes e quantos faltam. Retome a mesma base sem repetir os IDs aceitos.
+- Em cada proposta, o coordenador registra `origem` (ID real da instância, sem o número do lote) e `isolado: true` somente após conferir a criação e a entrega. O motor rejeita origens repetidas, o marcador `local` e a falta de confirmação de isolamento. Ele não cria agentes nem autentica sozinho as chamadas do aplicativo.
+- Bases anteriores à versão 3.2 ficam disponíveis para `status` e `export`. Para aplicar a regra nova, comece com uma base nova.
+
+### Recursos mantidos da versão 3.1.0
 
 - **Resgate das eliminadas.** O juiz pode apontar até duas contribuições úteis por proposta. O motor envia à síntese as contribuições das propostas eliminadas, com o ID e a rodada de origem. A síntese explica o que aproveitou ou descartou.
 - **Compreensão às cegas.** Uma pessoa ou um agente isolado tenta executar uma tarefa usando somente a entrega, sem dicas de quem a criou. Se faltar uma instrução essencial, a solução volta para correção e novo teste. Um resultado inconclusivo mantém a aprovação pendente. Uma simulação por agente não equivale a um teste com pessoas.
@@ -59,7 +71,7 @@ Abra uma nova conversa na mesma conta e envie um dos pedidos abaixo.
 
 > Arena Pro, avalie a mesma decisão considerando margem, conversão e recompra.
 
-Confira o placar. **24 e 48 são metas de propostas**. A quantidade de agentes independentes depende do serviço. O arquivo `SKILL.md` sozinho fornece as instruções. O ZIP também inclui o motor Python, cuja execução depende dos recursos disponíveis.
+Confira o placar. São obrigatórios 24 ou 48 autores distintos. Sem suporte à criação de agentes isolados, a Arena informa a limitação e não conclui o torneio. O arquivo `SKILL.md` sozinho fornece as instruções. O ZIP também inclui o motor Python, cuja execução depende dos recursos disponíveis.
 
 **Sem a opção de instalar?** Anexe o arquivo `SKILL.md` a uma conversa ou cole o conteúdo e escreva “Use estas instruções da Arena de Ideias para avaliar meu pedido”. Isso vale apenas para aquela conversa.
 
@@ -97,6 +109,6 @@ O instalador copia SKILL.md e arena.py para a pasta arena-de-ideias em ~/.claude
 - [Motor Python](plugins/arena-de-ideias/skills/arena-de-ideias/arena.py)
 - [Instalador](instalar.py) e [testes](test_arena.py)
 
-O motor local registra etapas em SQLite, calcula notas e organiza confrontos, repescagem e auditoria. O coordenador solicita as propostas. A quantidade de agentes independentes depende do aplicativo. Sem delegação, o placar deve identificar perspectivas simuladas. Os testes usam dados fictícios. Não publique bases que contenham informações da tarefa.
+O motor local registra etapas em SQLite, calcula notas e organiza confrontos, repescagem e auditoria. O coordenador confere as instâncias no aplicativo. A regra de autoria vale também sem o motor Python. Os testes usam dados fictícios. Não publique bases que contenham informações da tarefa.
 
 A instalação local não altera contas na nuvem. O uso pelo navegador ou celular requer a configuração da skill no respectivo serviço.
