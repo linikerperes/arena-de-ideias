@@ -3,7 +3,7 @@
   "author": {
     "name": "Liniker Peres da Cunha"
   },
-  "description": "Arena 4.0: 24 ou 48 agentes distintos, auditoria de diversidade, divergência, repescagem e teste de compreensão às cegas.",
+  "description": "Arena 4.1: 24 ou 48 autores distintos, controle de concentração e Steelman antes de rever ideias semelhantes.",
   "extensions": {
     "com.openai": {
       "interface": {
@@ -18,7 +18,7 @@
         ],
         "developerName": "Liniker Peres da Cunha",
         "displayName": "Arena de Ideias",
-        "longDescription": "Distribui 24 ou 48 autores isolados em seis escolas. Um avaliador agrupa mecanismos sem ver a autoria. A Arena revisa redundâncias e protege soluções viáveis nos primeiros cortes.",
+        "longDescription": "Primeiro explora caminhos, depois orienta novos lotes sem expor ideias anteriores. Faz Steelman antes de tratar propostas como repetidas e mede concentração e diversidade efetiva.",
         "shortDescription": "Torneio de especialistas"
       }
     }
@@ -31,5 +31,5 @@
     "análise"
   ],
   "name": "arena-de-ideias",
-  "version": "4.0.0"
+  "version": "4.1.0"
 }

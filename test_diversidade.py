@@ -2,12 +2,12 @@
 import json
 import unittest
 from collections import Counter
-from test_arena import a, batch
+from test_arena import a, batch, fixture
 
 
 def mapped(pro=False):
-    s=a.new('teste',pro,seed=18)
-    a.submit(s,batch(s))
+    s=fixture('teste',pro,seed=18)
+    while s['stage']=='proposta': a.submit(s,batch(s))
     return s
 
 
@@ -17,6 +17,15 @@ def group(s,keys,code='via'):
         if k in keys:
             rows[label].update(familia=code)
     return rows
+
+
+def steel(s):
+    assert s['stage']=='steelman'
+    rows=batch(s)
+    for code,slot in s['labels'].items():
+        rows[code].update(s['mapa'][slot])
+        rows[code]['auditor']='second-reviewer'
+    a.submit(s,rows)
 
 
 def cycle(s):
@@ -62,6 +71,7 @@ class TestDiversity(unittest.TestCase):
             rows[inv['C01']].update(familia='  VIA ',forca=10,viavel=False)
             rows[inv['C02']].update(forca=9)
             a.submit(s,rows)
+            steel(s)
             self.assertEqual(a.targets(s),['C01','C03','C04'])
             self.assertEqual(s['diversidade']['inicial']['pares_iguais'],6)
             b=batch(s)
@@ -95,6 +105,7 @@ class TestDiversity(unittest.TestCase):
     def test_single_family_no_fake_diversity(self):
         s=mapped()
         a.submit(s,group(s,s['alive']))
+        steel(s)
         self.assertEqual(len(s['repetidas']),23)
         rows=batch(s)
         for k in rows: rows[k].update(a.public_text(a.past(s,'proposta')[k]))
@@ -127,24 +138,26 @@ class TestDiversity(unittest.TestCase):
         while len(s['alive'])>3: a.submit(s,batch(s))
         self.assertEqual(a.summary(s)['cortes'][-1]['protegidas'],[])
 
-    def test_reserve_not_in_blind_map(self):
-        s=a.new('teste')
+    def test_reserve_not_used_in_blind_map_or_rewrite(self):
+        s=fixture('teste')
         rows=batch(s)
         rows['C02']['reserva']=''
         with self.assertRaises(ValueError): a.submit(s,rows)
         rows['C02']['reserva']='alternativa exclusiva da segunda vaga'
         a.submit(s,rows)
+        a.submit(s,batch(s))
         self.assertNotIn('exclusiva',json.dumps(a.brief(s)))
         a.submit(s,group(s,['C01','C02']))
+        steel(s)
         jobs=a.brief(s)['trabalhos']
         self.assertEqual(list(jobs),['C02'])
-        self.assertEqual(jobs['C02']['reserva_do_autor'], rows['C02']['reserva'])
+        self.assertNotIn('exclusiva',json.dumps(jobs))
         a.submit(s,batch(s))
         self.assertNotIn('exclusiva',json.dumps(a.brief(s)))
         with self.assertRaisesRegex(ValueError,'taxonomia'): a.submit(s, batch(s))
 
     def test_previous_schema_read_only(self):
-        s=a.new('antiga')
+        s=fixture('antiga')
         s['version']=3
         self.assertEqual(a.summary(s)['coleta'],'legado')
         with self.assertRaises(ValueError): a.brief(s)

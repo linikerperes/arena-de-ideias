@@ -3,7 +3,7 @@ import argparse, json, math, os, random, re, secrets, sqlite3, sys, unicodedata
 
 from collections import Counter
 
-VERSION = '4.0.0'
+VERSION = '4.1.0'
 UPDATED = '2026-12-18'
 
 # These are starting constraints, never the semantic clusters used for scoring.
@@ -63,13 +63,18 @@ SCHOOLS = {
         'Proponha um experimento reversível em pequena escala.',
         'Teste uma hipótese de causa comum com controle negativo.'),
 }
-MAPS = ('mapa','remapa')
+MAPS = ('mapa','steelman','remapa')
 DEFAULT = dict(correcao=30, requisitos=25, viabilidade=20, clareza=15, robustez=10)
 LEVELS = {'leve':0,'moderada':0.3,'grave':1.5,'fatal':10,'nenhuma':0}
 def check(ok, msg):
     if not ok: raise ValueError(msg)
 
-def new(task, pro=False, seed=None, baseline='', weights=None):
+def new(task, pro=False, seed=None, baseline='', weights=None, *, explorador=None, caminhos=None):
+    check(isinstance(explorador,str) and explorador.strip(),'informe explorador')
+    agent_key(explorador)
+    check(isinstance(caminhos,list) and 6<=len(caminhos)<=12 and
+          all(isinstance(v,str) and 0<len(v.strip())<=160 for v in caminhos) and
+          len({family_key(v) for v in caminhos})==len(caminhos),'informe 6 a 12 caminhos distintos')
     n = 48 if pro else 24
     seed = secrets.randbits(60) if seed is None else seed
     w = DEFAULT if weights is None else weights
@@ -81,7 +86,8 @@ def new(task, pro=False, seed=None, baseline='', weights=None):
     for i,slot in enumerate(ids):
         school=schools[i % len(schools)]
         cards[slot]=[school,SCHOOLS[school][i//len(schools)]]
-    return dict(version=4,diversidade={},task=task,baseline=baseline,weights=w,seed=seed,cards=cards,
+    return dict(version=41,explorador=explorador,caminhos=caminhos,controle=n//4,
+                orientacoes={},diversidade={},task=task,baseline=baseline,weights=w,seed=seed,cards=cards,
                 alive=ids,stage='proposta',rnd=0,lotes=[],history=[],rows={},pairs={},labels={})
 
 def shuffle(s,items):
@@ -106,6 +112,8 @@ def begin(s,stage):
             rivals[y]=x
         s['pairs']=rivals
     if stage in MAPS:
+        if stage=='steelman':
+            a=[k for k in a if k in s['colisoes']]
         s['labels']={'M%02d'%i:k for i,k in enumerate(a,1)}
     if stage=='notas': s['labels']={'P%02d'%i:k for i,k in enumerate(a,1)}
     if stage=='comparar': s['labels']=dict(zip('XY',shuffle(s,['original','sintese'])))
@@ -118,9 +126,10 @@ def targets(s):
     if phase in ('sintese','auditoria','correcao'): return ['final']
     return s['alive']
 
-FIELDS={'mapa':'auditor familia mecanismo','remapa':'auditor familia mecanismo',
+FIELDS={'steelman':'auditor familia mecanismo steelman evidencia condicao diferenca',
+        'mapa':'auditor familia mecanismo','remapa':'auditor familia mecanismo',
         'divergencia':'origem tese premissa teste motivo',
-        'proposta':'origem tese premissa teste','critica':'steelman evidencia objecao gravidade',
+        'proposta':'origem tese premissa teste','critica':'steelman evidencia condicao objecao teste gravidade',
         'defesa':'resposta revisao','delphi1':'parecer revisao','delphi2':'parecer revisao',
         'notas':'juiz evidencia gravidade','sintese':'texto resgate','auditoria':'auditor risco teste',
         'correcao':'texto verificacao','comparar':'juiz evidencia gravidade'}
@@ -157,7 +166,7 @@ def agent_key(value):
     return key
 
 def require_protocol(s):
-    check(s.get('version')==4 and 'lotes' in s,'base anterior à 4.0: consulte status/export e inicie uma nova base')
+    check(s.get('version')==41 and 'lotes' in s,'base anterior à 4.1: consulte status/export e inicie uma nova base')
 
 def check_authors(rows):
     # Validate the whole collection before storing any part of this batch.
@@ -171,10 +180,32 @@ def check_authors(rows):
 def family_key(label):
     return ' '.join(unicodedata.normalize('NFKC',label).casefold().split())
 
+def guidance(s,ids):
+    # Provisional signals are coordinator tags, never the blind families.
+    routes=s['caminhos']
+    counts=Counter(v['via'] for v in s['rows'].values())
+    total=len(s['rows'])
+    hot=[routes[j] for j in range(len(routes)) if 4*counts[j]>total]
+    result={}
+    for k in ids:
+        if k in s['alive'][:s['controle']]:
+            result[k]={'controle':True}
+            continue
+        j=min(range(len(routes)),key=lambda i:(counts[i],i))
+        counts[j]+=1
+        result[k]=dict(controle=False,escola=s['cards'][k][0],restricao=s['cards'][k][1],
+                       explorar=routes[j],evitar=hot.copy())
+    return result
+
 def diversity(rows):
     counts=Counter(r['familia'] for r in rows.values())
     viable=Counter(r['familia'] for r in rows.values() if r['viavel'])
-    return dict(propostas=len(rows), familias=len(counts), distribuicao=dict(sorted(counts.items())),
+    n=len(rows)
+    peak=max(counts.values(),default=0)
+    return dict(concentracao=round(100*peak/n,2) if n else None,
+                efetiva=round(n*n/sum(v*v for v in counts.values()),3) if n else None,
+                faixa=('obrigatoria' if 5*peak>2*n else 'atencao' if 4*peak>n else 'saudavel') if n else None,
+                propostas=len(rows), familias=len(counts), distribuicao=dict(sorted(counts.items())),
                 maior=max(counts.values(),default=0), pares_iguais=sum(n*(n-1)//2 for n in counts.values()),
                 viaveis=sum(viable.values()), familias_viaveis=len(viable))
 
@@ -187,12 +218,20 @@ def check_map(s,rows):
     assigned={}
     for code,row in rows.items():
         key=agent_key(row['auditor'])
-        check(key not in authors,'auditor não pode ser autor')
+        check(key not in authors and key!=agent_key(s['explorador']),'auditor não pode ser autor ou explorador')
+        if s['stage']=='steelman':
+            check(key!=agent_key(next(iter(s['mapa'].values()))['auditor']),'Steelman exige outro revisor')
+        if s['stage']=='remapa':
+            check(key not in {agent_key(v['origem']) for v in past(s,'divergencia').values()},
+                  'revisor de divergência não pode julgar a revisão')
         auditors.add(key)
         check(type(row.get('viavel')) is bool,'informe viavel')
         check(type(row.get('forca')) in (int,float) and 0<=row['forca']<=10,'forca deve estar em 0–10')
         label=family_key(row['familia'])
         check(0<len(label)<=80,'família inválida')
+        if s['stage']=='steelman':
+            untouched={m['familia'] for k,m in s['mapa'].items() if k not in s['colisoes']}
+            check(label not in untouched,'não agrupe com uma proposta sem Steelman')
         slot=s['labels'][code]
         text=family_key(s['ativas'][slot]['tese'])
         check(assigned.setdefault(text,label)==label,'teses idênticas exigem a mesma família')
@@ -207,6 +246,19 @@ def finish_map(s):
     if s['stage']=='mapa':
         s['mapa']=mapped
         report['inicial']=diversity(mapped)
+        counts=Counter(m['familia'] for m in mapped.values())
+        s['colisoes']=[k for k,m in mapped.items() if counts[m['familia']]>1]
+        report['steelmans']=0
+        if s['colisoes']:
+            begin(s,'steelman')
+            return
+    if s['stage']=='steelman':
+        # Re-evaluate the whole group, including its potential representative.
+        report['steelmans']=len(mapped)
+        mapped={**s['mapa'],**mapped}
+        s['mapa']=mapped
+    if s['stage']!='remapa':
+        report['apos_steelman']=diversity(mapped)
         # Keep the strongest viable representative. No family count target.
         keep={}
         for slot in sorted(mapped,key=lambda x:(not mapped[x]['viavel'],-mapped[x]['forca'],x)):
@@ -219,12 +271,18 @@ def finish_map(s):
     accepted=[]
     if s['repetidas']:
         originals=past(s,'proposta')
-        for x in s['repetidas']:
+        counts=Counter(r['familia'] for r in s['mapa'].values())
+        for x in sorted(s['repetidas'],key=lambda k:(-mapped[k]['forca'],k)):
             old=s['mapa'][x]
             new=mapped[x]
+            # Do not move congestion from one family to another.
             if (new['viavel'] and new['familia']!=old['familia']
+                    and counts[new['familia']]+1<counts[old['familia']]
+                    and (not old['viavel'] or new['forca']>=old['forca']-1)
                     and family_key(s['ativas'][x]['tese'])!=family_key(originals[x]['tese'])):
                 accepted.append(x)
+                counts[new['familia']]+=1
+                counts[old['familia']]-=1
             else:
                 mapped[x]=old
                 s['ativas'][x]=public_text(originals[x])
@@ -271,11 +329,25 @@ def submit(s,batch):
         check_map(s,{**s['rows'],**batch})
     if phase=='divergencia':
         originals=past(s,'proposta')
+        authors={agent_key(v['origem']) for v in originals.values()}
+        blocked=authors | {agent_key(s['explorador'])}
+        blocked.update(agent_key(row['auditor']) for h in s['history'] if h['stage'] in MAPS for row in h['rows'].values())
         for k,v in batch.items():
-            check(v['origem']==originals[k]['origem'],'divergência exige o autor original')
+            if v['origem']!=originals[k]['origem']:
+                check(agent_key(v['origem']) not in blocked and v.get('substituto') is True and
+                      isinstance(v.get('impedimento'),str) and v['impedimento'].strip(),
+                      'use o autor original ou registre a substituição justificada')
     if phase=='proposta':
         check_authors({**s['rows'],**batch})
-        s['lotes'].append(list(batch))
+        expected=proposal_slots(s)
+        check(list(batch.keys())==expected[:len(batch)] or set(batch)==set(expected[:len(batch)]),
+              'respeite a ordem das vagas e a fronteira do controle')
+        for v in batch.values():
+            check(agent_key(v['origem'])!=agent_key(s['explorador']),'explorador não ocupa vaga')
+            check(type(v.get('via')) is int and -1<=v['via']<len(s['caminhos']),'via fora do mapa')
+        ids=expected[:len(batch)]
+        s['orientacoes'].update(guidance(s,ids))
+        s['lotes'].append(ids)
     s['rows'].update(batch)
     if len(s['rows'])!=len(targets(s)): return
     h=dict(stage=phase,rnd=s['rnd'],rows=s['rows'],labels=s['labels'],pairs=s['pairs'])
@@ -334,6 +406,10 @@ def submit(s,batch):
 def solution(s):
     return next(h['rows']['final']['texto'] for h in reversed(s['history']) if h['stage'] in ('sintese','correcao'))
 
+def proposal_slots(s):
+    ids=s['alive'][:s['controle']] if len(s['rows'])<s['controle'] else s['alive']
+    return [k for k in ids if k not in s['rows']]
+
 def brief(s,limit=None):
     require_protocol(s)
     phase=s['stage']
@@ -346,8 +422,8 @@ def brief(s,limit=None):
     if phase=='proposta':
         out.update(lote=len(s['lotes'])+1, faltam=len(pending),
                    regra='Um agente novo por ID; origem = ID da instância, isolado = true.')
-        out['campos']+=' isolado'
-        pending=pending[:limit]
+        out['campos']+=' isolado via'
+        pending=proposal_slots(s)[:limit]
         out['pendentes']=pending
     if phase in ('notas','comparar'): out['campos']+=' notas'
     if phase=='notas': out['campos']+=' aproveitar'
@@ -355,20 +431,29 @@ def brief(s,limit=None):
     if phase in MAPS:
         out['campos']+=' viavel forca'
         out['regra']='Agrupe pelo mecanismo causal, não pelos nomes. Uma família por item; viavel booleano e forca 0–10.'
-        if phase=='remapa':
+        if phase=='steelman':
+            out['regra']='Reconstrua cada opção antes de confirmar duplicação. Registre suporte, condição de vitória e diferença causal. Preserve a chave se não mudar o mecanismo. Não funda com famílias sem revisão.'
+        if phase in ('steelman','remapa'):
             out['catalogo']={m['familia']:m['mecanismo'] for m in s['mapa'].values()}
     if phase=='sintese':
+        out['steelmans_pre_corte']=[]
+        if s['colisoes']:
+            audit=next(h for h in s['history'] if h['stage']=='steelman')
+            out['steelmans_pre_corte']=[dict(proposta=audit['labels'][q],contribuicao=m['steelman'],condicao=m['condicao'])
+                                        for q,m in audit['rows'].items()]
         out['originais_resgataveis']=[dict(proposta=k,**public_text(past(s,'proposta')[k]))
                                      for k in s['substituidas']]
         out['resgates']=[item for h in s['history'] for item in h.get('resgates',[])]
-    jobs={}
+    jobs=guidance(s,pending) if phase=='proposta' else {}
     for k in pending:
-        if phase=='proposta': jobs[k]=s['cards'][k]
+        if phase=='proposta': continue
         elif phase in MAPS:
             jobs[k]=s['ativas'][s['labels'][k]].copy()
         elif phase=='divergencia':
             jobs[k]=dict(original=s['ativas'][k].copy(),evitar=s['mapa'][k]['mecanismo'],
-                         reserva_do_autor=past(s,'proposta')[k].get('reserva'),
+                         preservar=s['mapa'][k]['steelman'],condicao=s['mapa'][k]['condicao'],
+                         saturadas=sorted({m['mecanismo'] for m in s['mapa'].values()
+                             if 4*s['diversidade']['apos_steelman']['distribuicao'][m['familia']]>len(s['cards'])}),
                          missao='Mude o mecanismo, não o nome. Preserve requisitos. Sem alternativa defensável, mantenha e justifique.')
         elif phase=='critica':
             x=s['pairs'][k]
@@ -390,7 +475,7 @@ def brief(s,limit=None):
 def summary(s):
     proposals=next((h['rows'] for h in s['history'] if h['stage']=='proposta'),s['rows'] if s['stage']=='proposta' else {})
     origins=[v['origem'] for v in proposals.values()]
-    legacy=s.get('version')!=4 or 'lotes' not in s
+    legacy=s.get('version')!=41 or 'lotes' not in s
     n=len(s['cards'])
     distinct=None if legacy else len({agent_key(o) for o in origins})
     return dict(versao=VERSION,atualizacao=UPDATED,modo=n,recebidas=len(origins),
@@ -433,7 +518,8 @@ def main():
         db.execute('BEGIN IMMEDIATE')
         if args.action=='init':
             check(isinstance(data,dict),'esperado objeto JSON')
-            s=new(data['task'],args.pro,args.seed,data.get('baseline',''),data.get('weights'))
+            s=new(data['task'],args.pro,args.seed,data.get('baseline',''),data.get('weights'),
+                  explorador=data.get('explorador'),caminhos=data.get('caminhos'))
             db.execute('CREATE TABLE arena (state TEXT NOT NULL)')
             db.execute('INSERT INTO arena VALUES (?)',(json.dumps(s),))
         else:

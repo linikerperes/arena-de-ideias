@@ -1,6 +1,6 @@
-# Arena de Ideias 4.0.0
+# Arena de Ideias 4.1.0
 
-**Última atualização: 18/12/2026** · [Baixar esta versão](https://github.com/linikerperes/arena-de-ideias/releases/tag/v4.0.0)
+**Última atualização: 18/12/2026** · [Baixar esta versão](https://github.com/linikerperes/arena-de-ideias/releases/tag/v4.1.0)
 
 Compare soluções com critérios claros e descubra quando a recomendação mudaria.
 
@@ -9,15 +9,21 @@ Compare soluções com critérios claros e descubra quando a recomendação muda
 | Arena, avalie minha proposta | 24 | 24 → 12 → 6 → 3 |
 | Arena Pro, compare esses planos | 48 | 48 → 24 → 12 → 6 → 3 |
 
-## O que muda na 4.0
+## O que muda na 4.1
 
-A Arena separa **quantos agentes participaram** de **quantas formas de resolver o problema apareceram**. Trocar o nome de uma solução não conta como outra abordagem.
+**O objetivo é reduzir repetição sem sacrificar boas soluções.** Trocar o nome de uma ideia ou a interface não constitui outro mecanismo.
 
-1. **Distribuir as missões.** As escolas convencional, simplificação, disruptiva, inversão, interdisciplinar e experimental recebem quatro missões cada (oito na Pro). As restrições servem para explorar caminhos, não para relaxar os requisitos.
-2. **Auditar sem autoria.** Um avaliador diferente dos autores recebe os textos embaralhados, identifica o mecanismo principal e registra se cada ideia é viável. O motor calcula as contagens; ele não interpreta o texto nem chama modelos.
-3. **Rever as redundâncias.** Preserva-se um representante por família. Os demais autores recebem uma tentativa de mudar o mecanismo, sem criar vagas. Em ambientes que encerram as instâncias, peça a cada autor uma revisão condicional antes de liberá-lo. Registre-a no campo opcional de texto `reserva`. O motor a encaminha somente se a vaga entrar em divergência. Sem alternativa defensável, mantenha a original. Uma segunda leitura verifica as revisões. As versões substituídas ficam disponíveis na síntese.
-4. **Proteger alternativas viáveis.** Antes da semifinal, até metade das vagas pode preservar líderes de famílias viáveis que estejam no máximo um ponto abaixo da nota de corte por mérito. Falha fatal continua eliminatória. Não há bônus de originalidade na semifinal ou na final.
-5. **Conferir o placar.** Veja famílias totais e viáveis, concentração na maior família, pares que usam o mesmo mecanismo, revisões solicitadas e aceitas. Nenhum mínimo artificial de famílias. A classificação é editorial, não prova de qualidade.
+1. **Exploração.** Antes de receber propostas, um explorador que não concorre sugere de seis a doze caminhos específicos para a tarefa. Não confunda esses caminhos com as famílias que o avaliador realmente encontrará.
+2. **Controle e memória entre lotes.** Os primeiros seis autores (doze na Pro) trabalham livremente, sem sugestões ou informação sobre outros trabalhos. Os seguintes recebem uma rota pouco explorada e apenas os nomes dos caminhos saturados. Não recebem textos, autores ou notas anteriores. As seis escolas continuam guiando essa exploração, inclusive missões que invertem premissas.
+3. **Steelman antes de considerar algo repetido.** Um auditor agrupa os textos sem ver a autoria. Um segundo revisor deve apresentar, para cada integrante dos grupos com colisão, sua versão mais forte, o suporte disponível, quando venceria e o que o diferencia. Uma diferença causal pode justificar separar a família. Só depois se escolhe o representante. Isso não substitui o Steelman dos confrontos.
+4. **Divergência sob demanda.** Os demais integrantes das famílias repetidas têm uma oportunidade de mudar o mecanismo após ver o diagnóstico, não antes. Uma revisão só entra se for viável, reduzir a concentração em pares e não perder mais de um ponto de força quando a original era viável. A original continua disponível para a síntese.
+5. **Cortes.** Nos primeiros cortes, até metade das vagas protege líderes viáveis de famílias distintas próximos à nota de corte (diferença de até um ponto). Não há bônus de novidade na semifinal ou final. Falha fatal continua eliminatória.
+
+### Como ler o placar
+
+A concentração é a fração de propostas na maior família. Até 25%: saudável; acima de 25% até 40%: atenção; acima de 40%: divergência obrigatória se a repetição se confirmar. Não é uma cota de eliminação. Caso não haja alternativa melhor, preserve a proposta e exponha a concentração residual.
+
+A diversidade efetiva é o inverso de Simpson: **N² / soma dos quadrados dos tamanhos das famílias**. Com 12 propostas em cada uma de duas famílias, vale 2; com 23 em uma e 1 na outra, vale 1,09. O indicador depende do agrupamento editorial e não mede a qualidade da solução vencedora.
 
 ## Um agente por proposta
 
@@ -27,11 +33,12 @@ Com quatro vagas simultâneas **para competidores**, a Arena precisa de 6 lotes 
 
 ### Uso do motor
 
-- Na coleta, `python3 arena.py BASE next --lote 4` mostra até quatro vagas pendentes, sem reservá-las. Ajuste o tamanho à capacidade disponível. Um único coordenador envia as propostas via `submit`; cada envio aceito registra um lote. Use `status` para ver quantos agentes foram declarados, o tamanho dos lotes e quantos faltam. Retome a mesma base sem repetir os IDs aceitos.
-- Em cada proposta, o coordenador registra `origem` (ID real da instância, sem o número do lote) e `isolado: true` somente após conferir a criação e a entrega. O motor rejeita origens repetidas, o marcador `local` e a falta de confirmação de isolamento. Ele não cria agentes nem autentica sozinho as chamadas do aplicativo.
-- Após a coleta, `next` abre `mapa`. Envie por código anônimo os campos `auditor`, `familia` (chave estável), `mecanismo`, `viavel` (booleano) e `forca` (0–10). Use um único avaliador por mapa, distinto dos autores. Nunca lhe passe o histórico ou as escolas.
-- Em `divergencia`, por ID solicitado, envie `origem` do mesmo autor, `tese`, `premissa`, `teste` e `motivo`. Em `remapa`, use os campos do primeiro mapa, reaproveite o catálogo para mecanismos conhecidos e mantenha os rótulos dos representantes. Sem redundância o motor segue direto à crítica. Os mapas são avaliações, não uma comparação de palavras-chave.
-- Bases anteriores à 4.0 permitem apenas `status` e `export` com este motor. Inicie outra base para a 4.0; para concluir uma rodada anterior, use o motor compatível com ela.
+Use Python 3.9+ e uma base SQLite privada nova. Execute no diretório da skill, com os textos em JSON pela entrada padrão. O motor organiza as etapas, mas não aciona agentes nem autentica as chamadas do aplicativo. O coordenador precisa conferir os eventos reais de criação e entrega.
+
+- Em `python3 arena.py BASE init` (ou `init --pro`), envie `task`, `explorador` (ID da instância) e `caminhos` (lista de 6–12 strings distintas). Os campos opcionais são `weights` e `baseline`.
+- Na coleta, `next --lote 3` limita a exibição e respeita a fronteira do controle. Envie os primeiros IDs pendentes com `submit --stage TOKEN`. Além de `origem`, `isolado: true`, `tese`, `premissa` e `teste`, o coordenador marca `via`: índice a partir de zero do caminho realmente usado, ou −1 para outro. O rótulo serve apenas para orientar os lotes.
+- Em `mapa`, `steelman` e `remapa`, use códigos anônimos e os campos de `next`. Em `divergencia`, mantenha a vaga; se o autor não puder voltar, registre o novo revisor, `substituto: true` e `impedimento`. Substitutos não completam a contagem inicial de autores. Consulte o [protocolo completo](plugins/arena-de-ideias/skills/arena-de-ideias/SKILL.md).
+- `status` mostra os indicadores e as etapas. `export` inclui informações privadas. Bases anteriores à 4.1 permitem apenas consulta e exportação; termine torneios anteriores com o motor correspondente.
 
 ### Recursos mantidos da versão 3.1.0
 

@@ -7,16 +7,22 @@ def comprehension(modo='agente_isolado', resultado='passou'):
     return dict(avaliador='revisor-fixture', modo=modo, tarefa='Retomar a atividade',
                 resultado=resultado, evidencia='Observação simulada para teste do motor')
 
-def batch(s):
+PLAN=dict(explorador='scout',caminhos=['via '+str(i) for i in range(8)])
+
+def fixture(*args,**kwargs):
+    return a.new(*args,**kwargs,**PLAN)
+
+def batch(s,full=False):
     p=s['stage']
     rows={}
-    for i,k in enumerate(a.targets(s)):
+    slots=a.proposal_slots(s) if p=='proposta' and not full else a.targets(s)
+    for i,k in enumerate(slots):
         v={f:f+' '+k for f in a.FIELDS[p].split()}
         if p in a.MAPS:
             v.update(auditor='reviewer-99',familia='via-'+s['labels'][k],viavel=True,forca=8)
         if p=='divergencia':
             v.update(origem=a.past(s,'proposta')[k]['origem'])
-        if p=='proposta': v.update(origem=f'fixture-agent-{i+1:02d}',isolado=True)
+        if p=='proposta': v.update(origem='fixture-agent-'+k[1:],isolado=True,via=0)
         if 'gravidade' in v: v['gravidade']='nenhuma'
         if p in ('notas','comparar'): v['notas']=dict.fromkeys(s['weights'],8)
         if p=='notas': v['aproveitar']=[]
@@ -37,15 +43,15 @@ class TestArena(unittest.TestCase):
             self.assertIn(date.fromisoformat(a.UPDATED).strftime('%d/%m/%Y'),text)
         version=subprocess.check_output([sys.executable,a.__file__,'--version'],encoding='utf-8')
         self.assertEqual(version.strip(),f'Arena de Ideias {a.VERSION} | {a.UPDATED}')
-        status=a.summary(a.new('teste'))
+        status=a.summary(fixture('teste'))
         self.assertEqual((status['versao'],status['atualizacao']),(a.VERSION,a.UPDATED))
 
     def test_distinct_agents_in_batches(self):
         for pro,n in ((False,24),(True,48)):
             for width in (1,4,7,n):
                 with self.subTest(pro=pro,width=width):
-                    s=a.new('teste',pro,7)
-                    proposals=batch(s)
+                    s=fixture('teste',pro,7)
+                    proposals=batch(s,full=True)
                     accepted=[]
                     while len(accepted)<n:
                         info=a.summary(s)
@@ -58,7 +64,7 @@ class TestArena(unittest.TestCase):
                         self.assertEqual(b['lote'],len(s['lotes'])+1)
                         ids=b['pendentes']
                         self.assertEqual(ids,list(b['trabalhos']))
-                        self.assertEqual(len(ids),min(width,n-len(accepted)))
+                        self.assertEqual(len(ids),min(width,(n//4 if len(accepted)<n//4 else n)-len(accepted)))
                         self.assertEqual(b,a.brief(s,width))  # No reservation on read.
                         a.submit(s,{k:proposals[k] for k in ids})
                         accepted.extend(ids)
@@ -69,14 +75,14 @@ class TestArena(unittest.TestCase):
                     self.assertEqual(status['coleta'],'completa')
                     self.assertEqual(status['agentes_distintos_declarados'],n)
                     self.assertEqual(status['faltam'],0)
-                    self.assertEqual(status['lotes'],[min(width,n-i) for i in range(0,n,width)])
+                    self.assertEqual(status['lotes'],[min(width,m-i) for m in (n//4,3*n//4) for i in range(0,m,width)])
                     self.assertNotIn('fixture-agent',json.dumps(a.brief(s)))
                     with self.assertRaises(ValueError): a.brief(s,width)
 
     def test_four_agents_cannot_fill_the_draw(self):
         for pro in (False,True):
-            s=a.new('teste',pro,7)
-            rows=batch(s)
+            s=fixture('teste',pro,7)
+            rows=batch(s,full=True)
             for i,row in enumerate(rows.values()):
                 row['origem']='agent-%d'%(i%4)
             before=json.dumps(s)
@@ -90,7 +96,7 @@ class TestArena(unittest.TestCase):
             self.assertEqual(a.summary(s)['faltam'],44 if pro else 20)
 
     def test_agent_identity_after_partial_submission(self):
-        s=a.new('teste')
+        s=fixture('teste')
         rows=batch(s)
         a.submit(s,{'C01':rows['C01']})
         for alias in ('fixture-agent-01',' FIXTURE-AGENT-01 ','ｆixture-agent-01'):
@@ -102,7 +108,7 @@ class TestArena(unittest.TestCase):
         self.assertEqual(a.summary(s)['lotes'],[1,2])
 
     def test_requires_real_origin_and_declared_isolation(self):
-        s=a.new('teste')
+        s=fixture('teste')
         row=batch(s)['C01']
         for origin in ('local','Local-1','simulado','simulação-23','C01','p12','/root',
                        '<id>','persona local','',None,'a\u200bb'):
@@ -120,7 +126,7 @@ class TestArena(unittest.TestCase):
             with self.assertRaises(ValueError): a.brief(s,invalid)
 
     def test_legacy_is_read_only(self):
-        s=a.new('antiga')
+        s=fixture('antiga')
         del s['lotes']
         s['rows']['C01']=dict(origem='local',tese='t',premissa='p',teste='x')
         self.assertEqual(a.summary(s)['coleta'],'legado')
@@ -131,8 +137,8 @@ class TestArena(unittest.TestCase):
     def test_normal(self): self.run_mode(False)
     def test_pro(self): self.run_mode(True)
     def run_mode(self,pro):
-        s=a.new('teste',pro,7,'original')
-        self.assertEqual(s['cards'],a.new('teste',pro,7)['cards'])
+        s=fixture('teste',pro,7,'original')
+        self.assertEqual(s['cards'],fixture('teste',pro,7)['cards'])
         self.assertEqual(len(set(tuple(v[1:]) for v in s['cards'].values())),48 if pro else 24)
         sizes=[]
         for _ in range(80):
@@ -151,21 +157,21 @@ class TestArena(unittest.TestCase):
         self.assertEqual(b['resultado'],'original')
         self.assertTrue(a.summary(s)['cortes'][0]['repescagem'])
     def test_invalid(self):
-        s=a.new('teste')
+        s=fixture('teste')
         with self.assertRaises(ValueError): a.submit(s,{'C01':{}})
-        with self.assertRaises(ValueError): a.new('teste',weights={'x':3})
+        with self.assertRaises(ValueError): fixture('teste',weights={'x':3})
         with self.assertRaises(ValueError): a.grade(s,{'notas':dict.fromkeys(s['weights'],11)})
         with self.assertRaises(ValueError): json.loads('{"x":1,"x":2}',object_pairs_hook=a.unique)
         self.assertEqual(a.grade(s,{'notas':dict.fromkeys(s['weights'],9),'gravidade':'grave'}),7.5)
     def test_fatal(self):
-        s=a.new('teste')
+        s=fixture('teste')
         while s['stage']!='notas': a.submit(s,batch(s))
         rows=batch(s)
         for r in rows.values(): r['gravidade']='fatal'
         a.submit(s,rows)
         self.assertEqual(s['stage'],'bloqueada')
     def test_audit(self):
-        s=a.new('teste')
+        s=fixture('teste')
         while s['stage']!='auditoria': a.submit(s,batch(s))
         rows=batch(s)
         rows['final']['aprovada']=False
@@ -178,7 +184,7 @@ class TestArena(unittest.TestCase):
     def test_resgates_across_cuts(self):
         for pro in (False,True):
             with self.subTest(pro=pro):
-                s=a.new('teste',pro,7)
+                s=fixture('teste',pro,7)
                 expected={}
                 while s['stage']!='sintese':
                     rows=batch(s)
@@ -209,7 +215,7 @@ class TestArena(unittest.TestCase):
                 self.assertNotIn('resgates',a.brief(s))
 
     def test_resgates_validation(self):
-        s=a.new('teste',seed=7)
+        s=fixture('teste',seed=7)
         while s['stage']!='notas': a.submit(s,batch(s))
         rows=batch(s)
         first=next(iter(rows.values()))
@@ -223,7 +229,7 @@ class TestArena(unittest.TestCase):
         self.assertEqual(s['stage'],'critica')
 
     def test_comprehension_blocks_until_retested(self):
-        s=a.new('teste',seed=7,baseline='original')
+        s=fixture('teste',seed=7,baseline='original')
         while s['stage']!='auditoria': a.submit(s,batch(s))
         self.assertIn('compreensao',a.brief(s)['campos'])
         rows=batch(s)
@@ -257,7 +263,7 @@ class TestArena(unittest.TestCase):
                                    capture_output=True,text=True,encoding='utf-8')
                 self.assertEqual(run.returncode,rc,run.stderr)
                 return json.loads(run.stdout) if rc==0 else run.stderr
-            cli('init','--seed','7',data={'task':'Retomar a atividade'})
+            cli('init','--seed','7',data={**PLAN,'task':'Retomar a atividade'})
             state=cli('export')
             while state['stage']!='sintese':
                 rows=batch(state)
@@ -283,22 +289,22 @@ class TestArena(unittest.TestCase):
                 r=subprocess.run([sys.executable,'-B',a.__file__,d+'/test.db',*args],input=json.dumps(data,ensure_ascii=False),encoding='utf-8',capture_output=True)
                 self.assertEqual(r.returncode==0,ok,r.stderr)
                 if ok:return json.loads(r.stdout)
-            cli('init',data={'task':'Ação e revisão 🏆'})
-            row={'C01':batch(a.new('teste'))['C01']}
+            cli('init',data={**PLAN,'task':'Ação e revisão 🏆'})
+            row={'C01':batch(fixture('teste'))['C01']}
             cli('submit','--stage','0-proposta',data=row)
             cli('submit','--stage','0-proposta',data=row,ok=False)
             cli('submit','--stage','4-notas',data=row,ok=False)
-            self.assertEqual(len(cli('next')['pendentes']),23)
+            self.assertEqual(cli('next')['faltam'],23)
             b=cli('next','--lote','4')
             self.assertEqual(b['pendentes'],['C02','C03','C04','C05'])
             cli('next','--lote','0',ok=False)
             cli('submit','--stage',b['token'],data={'C02':row['C01']},ok=False)
             self.assertEqual(cli('next','--lote','4'),b)
-            rows=batch(a.new('teste'))
+            rows=batch(fixture('teste'))
             cli('submit','--stage',b['token'],data={k:rows[k] for k in b['pendentes']})
             self.assertEqual(cli('status')['lotes'],[1,4])
             self.assertEqual(cli('status')['faltam'],19)
             self.assertEqual(cli('export')['lotes'],[['C01'],b['pendentes']])
-            cli('init',data={'task':'outro'},ok=False)
+            cli('init',data={**PLAN,'task':'outro'},ok=False)
             self.assertEqual(cli('export')['task'],'Ação e revisão 🏆')
 if __name__=='__main__':unittest.main()
