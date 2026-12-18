@@ -1,5 +1,8 @@
-"""Arena 3.0 • Python 3.9+. Local coordinator, no model or network calls."""
+"""Arena de Ideias • Python 3.9+. Local coordinator, no model or network calls."""
 import argparse, json, math, os, random, secrets, sqlite3, sys
+
+VERSION = '3.1.0'
+UPDATED = '2026-12-18'
 
 AXES = [
 "primeiros princípios|inversão|analogia|dedução|indução|abdução|contrafactual|sistemas|causalidade|atualização bayesiana|custo de oportunidade|segunda ordem|restrições|jogos|pensamento lateral|cenários|premortem|falsificação|decomposição|proporcionalidade|efeitos de rede|incerteza|perspectiva do usuário|evidência histórica|incentivos|otimização|valor esperado|ética|acessibilidade|sensibilidade",
@@ -76,6 +79,15 @@ def grade(s,row):
 def past(s,phase):
     return next(h['rows'] for h in reversed(s['history']) if h['stage']==phase)
 
+def validate_comprehension(cases):
+    check(isinstance(cases,list) and cases,'informe compreensao: lista de testes')
+    for case in cases:
+        check(isinstance(case,dict) and all(isinstance(case.get(k),str) and case[k].strip()
+              for k in ('avaliador','tarefa','evidencia')),'teste de compreensão sem avaliador, tarefa ou evidência')
+        check(case.get('modo') in ('agente_isolado','pessoa','local'),'modo de compreensão inválido')
+        check(case.get('resultado') in ('passou','falhou','inconclusivo'),'resultado de compreensão inválido')
+        check(case['modo']!='local' or case['resultado']!='passou','revisão local não comprova teste às cegas')
+
 def submit(s,batch):
     phase=s['stage']
     check(isinstance(batch,dict) and batch,'lote vazio')
@@ -84,7 +96,14 @@ def submit(s,batch):
         check(isinstance(v,dict) and all(isinstance(v.get(f),str) and v[f].strip() for f in FIELDS[phase].split()),'campos obrigatórios '+k)
         if 'gravidade' in FIELDS[phase]: check(v['gravidade'] in LEVELS,'gravidade inválida')
         if phase in ('notas','comparar'): grade(s,v)
-        if phase=='auditoria': check(type(v.get('aprovada')) is bool,'informe aprovada')
+        if phase=='notas':
+            picks=v.get('aproveitar')
+            check(isinstance(picks,list) and len(picks)<=2 and all(
+                isinstance(item,str) and 0<len(item.strip())<=400 for item in picks),
+                'aproveitar deve ter de 0 a 2 contribuições de até 400 caracteres')
+        if phase=='auditoria':
+            check(type(v.get('aprovada')) is bool,'informe aprovada')
+            validate_comprehension(v.get('compreensao'))
     s['rows'].update(batch)
     if len(s['rows'])!=len(targets(s)): return
     h=dict(stage=phase,rnd=s['rnd'],rows=s['rows'],labels=s['labels'],pairs=s['pairs'])
@@ -114,12 +133,20 @@ def submit(s,batch):
             s['alive']=winners+extra
             s['rnd']+=1
             begin(s,'critica' if len(s['alive'])>1 else 'sintese')
+        if phase=='notas' and ranked:
+            h['resgates']=[dict(proposta=proposal, rodada=h['rnd']+1, contribuicao=item.strip())
+                           for label,proposal in h['labels'].items() if proposal not in s['alive']
+                           for item in h['rows'][label].get('aproveitar',[])]
     elif phase in ('sintese','correcao'): begin(s,'auditoria')
-    elif not s['rows']['final']['aprovada']: begin(s,'correcao')
-    elif s['baseline']: begin(s,'comparar')
-    else:
-        s['winner']='sintese'
-        begin(s,'fim')
+    elif phase=='auditoria':
+        audit=s['rows']['final']
+        results={case['resultado'] for case in audit['compreensao']}
+        if not audit['aprovada'] or 'falhou' in results: begin(s,'correcao')
+        elif 'inconclusivo' in results: begin(s,'auditoria')
+        elif s['baseline']: begin(s,'comparar')
+        else:
+            s['winner']='sintese'
+            begin(s,'fim')
 
 def solution(s):
     return next(h['rows']['final']['texto'] for h in reversed(s['history']) if h['stage'] in ('sintese','correcao'))
@@ -130,7 +157,10 @@ def brief(s):
     out=dict(etapa=phase,rodada=s['rnd']+1,pendentes=pending,tarefa=s['task'],pesos=s['weights'],
              campos=FIELDS.get(phase,''))
     if phase in ('notas','comparar'): out['campos']+=' notas'
-    if phase=='auditoria': out['campos']+=' aprovada'
+    if phase=='notas': out['campos']+=' aproveitar'
+    if phase=='auditoria': out['campos']+=' aprovada compreensao'
+    if phase=='sintese':
+        out['resgates']=[item for h in s['history'] for item in h.get('resgates',[])]
     jobs={}
     for k in pending:
         if phase=='proposta': jobs[k]=s['cards'][k]
@@ -154,9 +184,10 @@ def brief(s):
 def summary(s):
     proposals=next((h['rows'] for h in s['history'] if h['stage']=='proposta'),s['rows'] if s['stage']=='proposta' else {})
     origins=[v['origem'] for v in proposals.values()]
-    return dict(modo=len(s['cards']),recebidas=len(origins),origens_declaradas=sorted(set(origins)),
+    return dict(versao=VERSION,atualizacao=UPDATED,modo=len(s['cards']),recebidas=len(origins),origens_declaradas=sorted(set(origins)),
                 locais=origins.count('local'),etapa=s['stage'],ativos=s['alive'],vencedor=s.get('winner'),
-                cortes=[{k:v for k,v in h.items() if k not in ('rows','labels','pairs')} for h in s['history'] if 'ranking' in h])
+                cortes=[{k:v for k,v in h.items() if k not in ('rows','labels','pairs','resgates')}
+                        for h in s['history'] if 'ranking' in h])
 
 def unique(items):
     obj=dict(items)
@@ -172,6 +203,7 @@ def main():
     if not sys.stderr.isatty():
         sys.stderr.reconfigure(encoding='utf-8', errors='backslashreplace')
     parser=argparse.ArgumentParser()
+    parser.add_argument('--version',action='version',version=f'Arena de Ideias {VERSION} | {UPDATED}')
     parser.add_argument('db')
     parser.add_argument('action',choices=['init','next','submit','status','export'])
     parser.add_argument('--pro',action='store_true')

@@ -12,6 +12,10 @@ NAME = 'arena-de-ideias'
 SOURCE = Path(__file__).resolve().parent / 'plugins' / NAME / 'skills' / NAME
 TARGETS = {'claude': '.claude', 'gemini': '.gemini', 'codex': '.agents'}
 FILES = ('SKILL.md', 'arena.py')
+HEADING = '# Arena de Ideias '
+RELEASE = next((line.removeprefix(HEADING).strip()
+                for line in (SOURCE / 'SKILL.md').read_text(encoding='utf-8').splitlines()
+                if line.startswith(HEADING)), 'sem versão declarada')
 
 
 def install(home, app, verify=False):
@@ -19,7 +23,7 @@ def install(home, app, verify=False):
     if dest.is_symlink() or getattr(dest, 'is_junction', lambda: False)() or (dest.exists() and not dest.is_dir()):
         raise ValueError(f'Destino personalizado preservado em {dest}')
     if all((dest / f).is_file() and (dest / f).read_bytes() == (SOURCE / f).read_bytes() for f in FILES):
-        print(f'{app} - V3 verificada em {dest}')
+        print(f'{app} - Arena {RELEASE} verificada em {dest}')
         return
     if verify:
         raise ValueError(f'Instalação ausente ou diferente em {dest}')
@@ -45,7 +49,7 @@ def install(home, app, verify=False):
             if backup:
                 backup.rename(dest)
             raise
-    print(f'{app} - V3 instalada em {dest}')
+    print(f'{app} - Arena {RELEASE} instalada em {dest}')
 
 
 if __name__ == '__main__':
@@ -59,7 +63,7 @@ if __name__ == '__main__':
         parser.error('Execute sem sudo')
     if sys.version_info < (3, 9):
         parser.error('Use Python 3.9 ou superior')
-    print(f'Arena V3 | {platform.system()} | Python {platform.python_version()}')
+    print(f'Arena {RELEASE} | {platform.system()} | Python {platform.python_version()}')
     failed = False
     for app in dict.fromkeys(args.apps or TARGETS):
         try:

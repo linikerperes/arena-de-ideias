@@ -1,4 +1,6 @@
-# Arena de Ideias 3.0.1
+# Arena de Ideias 3.1.0
+
+**Última atualização: 18/12/2026** · [Baixar esta versão](https://github.com/linikerperes/arena-de-ideias/releases/tag/v3.1.0)
 
 Compare soluções com critérios claros e descubra quando a recomendação mudaria.
 
@@ -6,6 +8,13 @@ Compare soluções com critérios claros e descubra quando a recomendação muda
 | --- | ---: | --- |
 | Arena, avalie minha proposta | 24 | 24 → 12 → 6 → 3 |
 | Arena Pro, compare esses planos | 48 | 48 → 24 → 12 → 6 → 3 |
+
+## Novidades da versão 3.1.0
+
+- **Resgate das eliminadas.** O juiz pode apontar até duas contribuições úteis por proposta. O motor envia à síntese as contribuições das propostas eliminadas, com o ID e a rodada de origem. A síntese explica o que aproveitou ou descartou.
+- **Compreensão às cegas.** Uma pessoa ou um agente isolado tenta executar uma tarefa usando somente a entrega, sem dicas de quem a criou. Se faltar uma instrução essencial, a solução volta para correção e novo teste. Um resultado inconclusivo mantém a aprovação pendente. Uma simulação por agente não equivale a um teste com pessoas.
+
+Para conferir a versão instalada, pergunte **“Arena de Ideias, qual é sua versão e a data da última atualização?”** No macOS ou Linux, confira o motor do Codex com `python3 ~/.agents/skills/arena-de-ideias/arena.py --version`.
 
 ## Instalação pelo celular
 
@@ -76,7 +85,7 @@ O [instalador do Terminal](instalar.sh) usa curl e tar. Se faltar Python 3.9+ co
 
 ### Verificação
 
-Os comandos executam scripts deste repositório. Confira os links acima se quiser revisar o código antes de executar. O instalador roda os testes antes de copiar os arquivos. Ao final, procure três mensagens de V3 verificada.
+Os comandos executam scripts deste repositório. Confira os links acima se quiser revisar o código antes de executar. O instalador roda os testes antes de copiar os arquivos. Ao final, confira a versão, a data da atualização e a confirmação de cada uma das três cópias.
 
 Reabra as sessões e peça “Arena de Ideias, informe a versão e os modos”. Use o nome completo se houver outras skills com nomes parecidos. Se um plugin antigo do catálogo local ainda estiver ativo, desative apenas essa cópia nas configurações do Codex.
 

@@ -3,6 +3,10 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent/'plugins'/'arena-de-ideias'/'skills'/'arena-de-ideias'))
 import arena as a
 
+def comprehension(modo='agente_isolado', resultado='passou'):
+    return dict(avaliador='revisor-fixture', modo=modo, tarefa='Retomar a atividade',
+                resultado=resultado, evidencia='Observação simulada para teste do motor')
+
 def batch(s):
     p=s['stage']
     rows={}
@@ -10,11 +14,27 @@ def batch(s):
         v={f:f+' '+k for f in a.FIELDS[p].split()}
         if 'gravidade' in v: v['gravidade']='nenhuma'
         if p in ('notas','comparar'): v['notas']=dict.fromkeys(s['weights'],8)
-        if p=='auditoria': v['aprovada']=True
+        if p=='notas': v['aproveitar']=[]
+        if p=='auditoria': v.update(aprovada=True, compreensao=[comprehension()])
         rows[k]=v
     return rows
 
 class TestArena(unittest.TestCase):
+    def test_release(self):
+        from datetime import date
+        skill=Path(a.__file__).resolve().parent
+        plugin=skill.parents[1]
+        for path in (plugin/'plugin.json',plugin/'.codex-plugin'/'plugin.json'):
+            self.assertEqual(json.loads(path.read_text(encoding='utf-8'))['version'],a.VERSION)
+        for path in (skill/'SKILL.md',Path(__file__).resolve().parent/'README.md'):
+            text=path.read_text(encoding='utf-8')
+            self.assertIn('Arena de Ideias '+a.VERSION,text)
+            self.assertIn(date.fromisoformat(a.UPDATED).strftime('%d/%m/%Y'),text)
+        version=subprocess.check_output([sys.executable,a.__file__,'--version'],encoding='utf-8')
+        self.assertEqual(version.strip(),f'Arena de Ideias {a.VERSION} | {a.UPDATED}')
+        status=a.summary(a.new('teste'))
+        self.assertEqual((status['versao'],status['atualizacao']),(a.VERSION,a.UPDATED))
+
     def test_normal(self): self.run_mode(False)
     def test_pro(self): self.run_mode(True)
     def run_mode(self,pro):
@@ -61,6 +81,109 @@ class TestArena(unittest.TestCase):
         a.submit(s,batch(s))
         a.submit(s,batch(s))
         self.assertEqual(s['stage'],'fim')
+
+    def test_resgates_across_cuts(self):
+        for pro in (False,True):
+            with self.subTest(pro=pro):
+                s=a.new('teste',pro,7)
+                expected={}
+                while s['stage']!='sintese':
+                    rows=batch(s)
+                    assignments={}
+                    if s['stage']=='notas':
+                        self.assertIn('aproveitar',a.brief(s)['campos'])
+                        self.assertNotIn('resgates',a.brief(s))
+                        rnd=s['rnd']+1
+                        assignments=dict(s['labels'])
+                        # Eliminate a proposal as fatal during the final cut as well.
+                        if len(s['alive'])==3:
+                            rows[next(iter(assignments))]['gravidade']='fatal'
+                        for label,proposal in assignments.items():
+                            rows[label]['aproveitar']=['teste '+proposal] if proposal!='C24' else []
+                    a.submit(s,rows)
+                    for label,proposal in assignments.items():
+                        if proposal not in s['alive'] and rows[label]['aproveitar']:
+                            expected[proposal]=(rnd,rows[label]['aproveitar'][0])
+                    s=json.loads(json.dumps(s))
+                brief=a.brief(s)
+                self.assertEqual({r['proposta']:(r['rodada'],r['contribuicao']) for r in brief['resgates']},expected)
+                self.assertEqual(len(brief['resgates']),len(expected))
+                self.assertIn(s['rnd']+1,{r['rodada'] for r in brief['resgates']})
+                self.assertTrue(set(expected).isdisjoint(s['alive']))
+                self.assertEqual(len(brief['trabalhos']['final']),len(s['alive']))
+                self.assertTrue(all('resgates' not in c for c in a.summary(s)['cortes']))
+                a.submit(s,batch(s))
+                self.assertNotIn('resgates',a.brief(s))
+
+    def test_resgates_validation(self):
+        s=a.new('teste',seed=7)
+        while s['stage']!='notas': a.submit(s,batch(s))
+        rows=batch(s)
+        first=next(iter(rows.values()))
+        for invalid in (None,[''],['x'*401],['a','b','c'],'texto'):
+            with self.subTest(invalid=invalid):
+                first['aproveitar']=invalid
+                with self.assertRaisesRegex(ValueError,'aproveitar'): a.submit(s,rows)
+                self.assertEqual(s['rows'],{})
+        first['aproveitar']=['salvar contribuição']
+        a.submit(s,rows)
+        self.assertEqual(s['stage'],'critica')
+
+    def test_comprehension_blocks_until_retested(self):
+        s=a.new('teste',seed=7,baseline='original')
+        while s['stage']!='auditoria': a.submit(s,batch(s))
+        self.assertIn('compreensao',a.brief(s)['campos'])
+        rows=batch(s)
+        for invalid in (None,[],[dict(comprehension(),evidencia='')],[comprehension('local')]):
+            with self.subTest(invalid=invalid):
+                rows['final']['compreensao']=invalid
+                with self.assertRaises(ValueError): a.submit(s,rows)
+                self.assertEqual(s['stage'],'auditoria')
+                self.assertEqual(s['rows'],{})
+        rows['final']['compreensao']=[comprehension(),comprehension(resultado='falhou')]
+        a.submit(s,rows)  # Technical approval does not override a comprehension failure.
+        self.assertEqual(s['stage'],'correcao')
+        self.assertEqual(a.brief(s)['trabalhos']['final'][1]['compreensao'][-1]['resultado'],'falhou')
+        a.submit(s,{'final':dict(texto='material corrigido',verificacao='fixture')})
+        self.assertEqual(a.brief(s)['trabalhos']['final'],'material corrigido')
+        rows=batch(s)
+        rows['final']['compreensao']=[comprehension('local','inconclusivo')]
+        a.submit(s,rows)
+        self.assertEqual(s['stage'],'auditoria')
+        self.assertNotIn('resultado',a.brief(s))
+        a.submit(s,batch(s))
+        self.assertEqual(s['stage'],'comparar')
+        self.assertNotIn('compreensao',a.brief(s)['campos'])
+
+    def test_cli_resgate_and_comprehension(self):
+        with tempfile.TemporaryDirectory() as d:
+            db=str(Path(d)/'arena.db')
+            def cli(*args,data=None,rc=0):
+                run=subprocess.run([sys.executable,a.__file__,db,*args],
+                                   input=json.dumps(data,ensure_ascii=False),
+                                   capture_output=True,text=True,encoding='utf-8')
+                self.assertEqual(run.returncode,rc,run.stderr)
+                return json.loads(run.stdout) if rc==0 else run.stderr
+            cli('init','--seed','7',data={'task':'Retomar a atividade'})
+            state=cli('export')
+            while state['stage']!='sintese':
+                rows=batch(state)
+                if state['stage']=='notas' and state['rnd']==0:
+                    for row in rows.values(): row['aproveitar']=['Verificar retomada após interrupção']
+                cli('submit','--stage',cli('next')['token'],data=rows)
+                state=cli('export')
+            synth=cli('next')
+            self.assertEqual(len(synth['resgates']),12)
+            self.assertTrue(all(r['contribuicao']=='Verificar retomada após interrupção' for r in synth['resgates']))
+            cli('submit','--stage',synth['token'],data=batch(state))
+            audit=cli('export')
+            token=cli('next')['token']
+            rows=batch(audit)
+            del rows['final']['compreensao']
+            self.assertIn('informe compreensao',cli('submit','--stage',token,data=rows,rc=1))
+            self.assertEqual(cli('next')['token'],token)
+            self.assertEqual(cli('submit','--stage',token,data=batch(audit))['etapa'],'fim')
+
     def test_restart(self):
         with tempfile.TemporaryDirectory() as d:
             def cli(*args,data={},ok=True):
