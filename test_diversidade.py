@@ -96,7 +96,7 @@ class TestDiversity(unittest.TestCase):
             self.assertEqual(s['ativas']['C03'],a.public_text(original['C03']))
             self.assertEqual(s['ativas']['C04'],a.public_text(original['C04']))
             self.assertEqual(a.brief(s)['trabalhos'][s['pairs']['C01']],s['ativas']['C01']['tese'])
-            for _ in range(40):
+            for _ in range(90):
                 if s['stage']=='sintese':break
                 a.submit(s,batch(s))
             self.assertEqual(a.brief(s)['originais_resgataveis'],[dict(proposta='C01',**a.public_text(original['C01']))])
@@ -116,7 +116,7 @@ class TestDiversity(unittest.TestCase):
         self.assertEqual(s['diversidade']['aceitas'],0)
         self.assertEqual(s['diversidade']['final']['pares_iguais'],276)
 
-    def test_protection_only_early_and_viable(self):
+    def test_protection_only_competitive_and_viable(self):
         s=mapped()
         a.submit(s,batch(s))
         for k in s['alive']: s['mapa'][k]['familia']='dominante'
@@ -129,14 +129,17 @@ class TestDiversity(unittest.TestCase):
         r[inv['C23']]['notas']=dict.fromkeys(s['weights'],7.2)
         r[inv['C20']]['gravidade']='fatal'
         a.submit(s,r)
+        if s['stage']=='minoritaria':a.submit(s,batch(s))
         cut=a.summary(s)['cortes'][0]
-        self.assertEqual(cut['protegidas'],['C01','C23'])
+        self.assertIn('C01',s['alive'])
+        self.assertIn('C23',cut['protegidas'])
         self.assertIn('C23',s['alive'])
         self.assertNotIn('C20',s['alive'])
         self.assertEqual(len(s['alive']),len(set(s['alive'])))
         self.assertEqual(len(s['alive']),12)
         while len(s['alive'])>3: a.submit(s,batch(s))
-        self.assertEqual(a.summary(s)['cortes'][-1]['protegidas'],[])
+        self.assertIn('C23',s['alive'])
+        self.assertGreaterEqual(a.summary(s)['cortes'][-1]['familias_ativas'],2)
 
     def test_reserve_not_used_in_blind_map_or_rewrite(self):
         s=fixture('teste')

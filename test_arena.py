@@ -23,10 +23,22 @@ def batch(s,full=False):
         if p=='divergencia':
             v.update(origem=a.past(s,'proposta')[k]['origem'])
         if p=='proposta': v.update(origem='fixture-agent-'+k[1:],isolado=True,via=0)
+        if p=='critica':
+            v.update(revisor='critic-'+str(s['rnd']),objecao='falha no requisito',
+                     teste='verificar o resultado',foco=next(iter(s['weights'])),neutra=True)
+        if p in a.REVISIONS+('diferenciar',):
+            v.update(autor=a.past(s,'proposta')[k]['origem'],revisao='versão '+p+' '+k)
+        if p in a.GUARDS:
+            old=s['mapa'][s['labels'][k]]
+            v.update(auditor='guardian',familia=old['familia'],mecanismo='causa '+old['familia'],
+                     viavel=old['viavel'],preservado=True,alertas=[])
+        if p=='minoritaria':
+            v.update(revisor='advocate-'+str(s['rnd']),subestimada=False)
         if 'gravidade' in v: v['gravidade']='nenhuma'
-        if p in ('notas','comparar'): v['notas']=dict.fromkeys(s['weights'],8)
+        if p in a.SCORED:
+            v.update(juiz='judge-'+p+'-'+str(len(s['history'])),notas=dict.fromkeys(s['weights'],8))
         if p=='notas': v['aproveitar']=[]
-        if p=='auditoria': v.update(aprovada=True, compreensao=[comprehension()])
+        if p=='auditoria': v.update(auditor='final-auditor',aprovada=True, compreensao=[comprehension()])
         rows[k]=v
     return rows
 
@@ -169,6 +181,7 @@ class TestArena(unittest.TestCase):
         rows=batch(s)
         for r in rows.values(): r['gravidade']='fatal'
         a.submit(s,rows)
+        if s['stage']=='minoritaria': a.submit(s,batch(s))
         self.assertEqual(s['stage'],'bloqueada')
     def test_audit(self):
         s=fixture('teste')
@@ -200,6 +213,8 @@ class TestArena(unittest.TestCase):
                         for label,proposal in assignments.items():
                             rows[label]['aproveitar']=['teste '+proposal] if proposal!='C24' else []
                     a.submit(s,rows)
+                    if s['stage']=='minoritaria':
+                        a.submit(s,batch(s))
                     for label,proposal in assignments.items():
                         if proposal not in s['alive'] and rows[label]['aproveitar']:
                             expected[proposal]=(rnd,rows[label]['aproveitar'][0])
@@ -226,6 +241,7 @@ class TestArena(unittest.TestCase):
                 self.assertEqual(s['rows'],{})
         first['aproveitar']=['salvar contribuição']
         a.submit(s,rows)
+        if s['stage']=='minoritaria': a.submit(s,batch(s))
         self.assertEqual(s['stage'],'critica')
 
     def test_comprehension_blocks_until_retested(self):
@@ -251,7 +267,9 @@ class TestArena(unittest.TestCase):
         self.assertEqual(s['stage'],'auditoria')
         self.assertNotIn('resultado',a.brief(s))
         a.submit(s,batch(s))
-        self.assertEqual(s['stage'],'comparar')
+        self.assertEqual(s['stage'],'fim')
+        self.assertIn('comparar',[h['stage'] for h in s['history']])
+        self.assertEqual(a.brief(s)['resultado'],'material corrigido')
         self.assertNotIn('compreensao',a.brief(s)['campos'])
 
     def test_cli_resgate_and_comprehension(self):
@@ -275,6 +293,9 @@ class TestArena(unittest.TestCase):
             self.assertEqual(len(synth['resgates']),12)
             self.assertTrue(all(r['contribuicao']=='Verificar retomada após interrupção' for r in synth['resgates']))
             cli('submit','--stage',synth['token'],data=batch(state))
+            duel=cli('export')
+            self.assertEqual(duel['stage'],'duelo')
+            cli('submit','--stage',cli('next')['token'],data=batch(duel))
             audit=cli('export')
             token=cli('next')['token']
             rows=batch(audit)

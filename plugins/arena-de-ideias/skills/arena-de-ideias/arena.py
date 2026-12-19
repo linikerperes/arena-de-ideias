@@ -3,8 +3,8 @@ import argparse, json, math, os, random, re, secrets, sqlite3, sys, unicodedata
 
 from collections import Counter
 
-VERSION = '4.1.0'
-UPDATED = '2026-12-18'
+VERSION = '4.2.0'
+UPDATED = '2026-12-19'
 
 # These are starting constraints, never the semantic clusters used for scoring.
 SCHOOLS = {
@@ -64,6 +64,12 @@ SCHOOLS = {
         'Teste uma hipótese de causa comum com controle negativo.'),
 }
 MAPS = ('mapa','steelman','remapa')
+DNA = ('mecanismo','premissa','diferencial','vence_se')
+REVISIONS = ('defesa','delphi1','delphi2')
+GUARDS = ('guardiao','rechecagem')
+SCORED = ('notas','recurso','duelo','comparar')
+RISKS = ('consenso','convergencia','falsa_diversidade','abandono','minoria')
+GOALS = {48: 12, 24: 8, 12: 6, 6: 4, 3: 3}
 DEFAULT = dict(correcao=30, requisitos=25, viabilidade=20, clareza=15, robustez=10)
 LEVELS = {'leve':0,'moderada':0.3,'grave':1.5,'fatal':10,'nenhuma':0}
 def check(ok, msg):
@@ -86,7 +92,7 @@ def new(task, pro=False, seed=None, baseline='', weights=None, *, explorador=Non
     for i,slot in enumerate(ids):
         school=schools[i % len(schools)]
         cards[slot]=[school,SCHOOLS[school][i//len(schools)]]
-    return dict(version=41,explorador=explorador,caminhos=caminhos,controle=n//4,
+    return dict(version=42,explorador=explorador,caminhos=caminhos,controle=n//4,
                 orientacoes={},diversidade={},task=task,baseline=baseline,weights=w,seed=seed,cards=cards,
                 alive=ids,stage='proposta',rnd=0,lotes=[],history=[],rows={},pairs={},labels={})
 
@@ -116,23 +122,36 @@ def begin(s,stage):
             a=[k for k in a if k in s['colisoes']]
         s['labels']={'M%02d'%i:k for i,k in enumerate(a,1)}
     if stage=='notas': s['labels']={'P%02d'%i:k for i,k in enumerate(a,1)}
-    if stage=='comparar': s['labels']=dict(zip('XY',shuffle(s,['original','sintese'])))
+    if stage in GUARDS:
+        s['labels']={'G%02d'%i:k for i,k in enumerate(a,1)}
+    if stage in ('minoritaria','recurso'):
+        s['labels']={'R%02d'%i:k for i,k in enumerate(shuffle(s,s['pendencia']),1)}
+    if stage in ('duelo','comparar'):
+        choices=['individual','sintese'] if stage=='duelo' else ['original',s['escolha']]
+        s['labels']=dict(zip('XY',shuffle(s,choices)))
 
 def targets(s):
     phase=s['stage']
     if phase in ('fim','bloqueada'): return []
     if s['labels']: return list(s['labels'])
+    if phase=='diferenciar': return s['risco']
     if phase=='divergencia': return s['repetidas']
     if phase in ('sintese','auditoria','correcao'): return ['final']
     return s['alive']
 
 FIELDS={'steelman':'auditor familia mecanismo steelman evidencia condicao diferenca',
         'mapa':'auditor familia mecanismo','remapa':'auditor familia mecanismo',
-        'divergencia':'origem tese premissa teste motivo',
-        'proposta':'origem tese premissa teste','critica':'steelman evidencia condicao objecao teste gravidade',
-        'defesa':'resposta revisao','delphi1':'parecer revisao','delphi2':'parecer revisao',
-        'notas':'juiz evidencia gravidade','sintese':'texto resgate','auditoria':'auditor risco teste',
-        'correcao':'texto verificacao','comparar':'juiz evidencia gravidade'}
+        'divergencia':'origem tese premissa teste motivo mecanismo diferencial vence_se',
+        'proposta':'origem tese premissa teste mecanismo diferencial vence_se',
+        'critica':'revisor steelman evidencia condicao objecao teste gravidade foco',
+        'defesa':'autor resposta revisao','delphi1':'autor parecer revisao','delphi2':'autor parecer revisao',
+        'guardiao':'auditor familia mecanismo diagnostico','rechecagem':'auditor familia mecanismo diagnostico',
+        'diferenciar':'autor revisao motivo',
+        'minoritaria':'revisor steelman evidencia condicao fundamento',
+        'notas':'juiz evidencia gravidade','recurso':'juiz evidencia gravidade',
+        'duelo':'juiz evidencia gravidade','comparar':'juiz evidencia gravidade',
+        'sintese':'texto resgate','auditoria':'auditor risco teste','correcao':'texto verificacao'}
+
 def grade(s,row):
     scores=row.get('notas')
     check(isinstance(scores,dict) and scores.keys()==s['weights'].keys(),'critérios incompletos')
@@ -166,7 +185,7 @@ def agent_key(value):
     return key
 
 def require_protocol(s):
-    check(s.get('version')==41 and 'lotes' in s,'base anterior à 4.1: consulte status/export e inicie uma nova base')
+    check(s.get('version')==42 and 'lotes' in s,'base anterior à 4.2: consulte status/export e inicie uma nova base')
 
 def check_authors(rows):
     # Validate the whole collection before storing any part of this batch.
@@ -292,19 +311,235 @@ def finish_map(s):
     s['mapa']=mapped
     report.update(aceitas=len(accepted),final=diversity(mapped))
     s['substituidas']=accepted
+    s['nucleos']=dict(s['dna'])
+    for k in accepted:
+        mapped[k]['preservado']=False
+        s['nucleos'][k]=dna(past(s,'divergencia')[k])
+    s['textos']={k:v['tese'] for k,v in s['ativas'].items()}
+    s['familias_iniciais']={k:v['familia'] for k,v in mapped.items()}
+    report.update(meta=GOALS[len(mapped)],revisoes=[])
     begin(s,'critica')
 
-def protect_families(s,ranked,scores,quota):
-    # At most half of early places; never rescue a fatal or distant candidate.
-    if len(s['alive'])<=6:
-        return []
-    floor=scores[ranked[min(len(ranked),quota)-1]]-1
-    leaders={}
-    for x in ranked:
-        m=s['mapa'][x]
-        if m['viavel'] and scores[x]>=floor:
-            leaders.setdefault(m['familia'],x)
-    return list(leaders.values())[:quota//2]
+def dna(row):
+    return {f:row[f] for f in DNA}
+
+def panel(s,stage,field):
+    return {agent_key(v[field]) for h in s['history'] if h['stage'] in stage
+            for v in h['rows'].values()}
+
+def validate_round(s,rows):
+    # All checks run before mutation, including across partial batches.
+    phase=s['stage']
+    if phase in REVISIONS or phase=='diferenciar':
+        authors=past(s,'proposta')
+        for k,v in rows.items():
+            check(agent_key(v['autor'])==agent_key(authors[k]['origem']),'revisão exige o próprio autor')
+            if 'motivo' in v:
+                check(isinstance(v['motivo'],str) and v['motivo'].strip(),'justifique a mudança')
+        return
+    if phase not in GUARDS+SCORED+('critica','minoritaria','auditoria'):
+        return
+    field=('juiz' if phase in SCORED else 'auditor' if phase in GUARDS+('auditoria',) else 'revisor')
+    actors={agent_key(v[field]) for v in rows.values()}
+    authors=panel(s,('proposta','divergencia'),'origem') | {agent_key(s['explorador'])}
+    maps=panel(s,MAPS,'auditor')
+    critics=panel(s,('critica',),'revisor')
+    judges=panel(s,SCORED,'juiz')
+    defenders=panel(s,('minoritaria',),'revisor')
+    guard=panel(s,GUARDS,'auditor')
+    excluded=authors | maps
+    if phase not in GUARDS: excluded |= guard
+    if phase!='critica': excluded |= critics
+    if phase!='minoritaria': excluded |= defenders
+    excluded |= judges
+    check(not actors & excluded,'papel exige agente independente: '+phase)
+    if phase!='critica':
+        check(len(actors)==1,'use um único avaliador nesta etapa')
+    if phase=='auditoria':
+        for c in rows['final']['compreensao']:
+            if c['modo']=='agente_isolado':
+                check(agent_key(c['avaliador']) not in (excluded|actors),
+                      'leitor sem participação no torneio')
+    if phase=='critica':
+        for k,v in rows.items():
+            check(v['foco'] in s['weights'],'foco fora da rubrica')
+            check(v.get('neutra') is True,'confirme a revisão neutra da crítica')
+            msg=family_key(v['objecao']+' '+v['teste'])
+            check(not re.search(r'\b[cmpgr]\d{2,}\b',msg),'crítica identifica proposta')
+            check(not re.search(r'\b(copie|imite|replique|adote)\b|como (?:o |a )?rival',msg),
+                  'crítica prescreve solução')
+            check(len(v['steelman'].strip())<8 or family_key(v['steelman']) not in msg,
+                  'não envie o Steelman na crítica')
+            check(all(family_key(t) not in msg for x,t in s['textos'].items()
+                      if x!=s['pairs'][k] and len(t.strip())>=8),'crítica expõe outra solução')
+    if phase=='minoritaria':
+        check(all(type(v.get('subestimada')) is bool for v in rows.values()),'informe subestimada')
+    if phase in ('duelo','comparar') and len(rows)==2:
+        texts=[s['opcoes'][k].strip() for k in s['labels'].values()]
+        if texts[0]==texts[1]:
+            check(len({(grade(s,v),v['gravidade']=='fatal') for v in rows.values()})==1,
+                  'textos iguais exigem julgamento igual')
+    if phase in GUARDS:
+        check(not guard or actors==guard,'mantenha o Guardião independente desta edição')
+        seen={}
+        mechanisms={}
+        for code,v in rows.items():
+            k=s['labels'][code]
+            fam=family_key(v['familia'])
+            check(0<len(fam)<=80,'família inválida')
+            check(type(v.get('viavel')) is bool and type(v.get('preservado')) is bool,
+                  'informe viavel e preservado')
+            flags=v.get('alertas')
+            check(isinstance(flags,list) and all(f in RISKS for f in flags),'alertas inválidos')
+            mech=family_key(v['mecanismo'])
+            check(mechanisms.setdefault(mech,fam)==fam,'mesmo mecanismo não cria outra família')
+            text=family_key(s['rascunhos'][k]['revisao'])
+            check(seen.setdefault(text,fam)==fam,'revisões idênticas exigem a mesma família')
+            if text==family_key(s['textos'][k]):
+                check(fam==s['mapa'][k]['familia'],'texto inalterado não troca de família')
+            if phase=='rechecagem':
+                previous=past(s,s['revisao'])[k]['revisao']
+                if text==family_key(previous):
+                    check(fam==s['primeiro_mapa'][k]['familia'],'não reclassifique sem nova revisão')
+
+def stage_rows(s):
+    return {s['labels'][c]:v for c,v in s['rows'].items()}
+
+def drift(before,after,ids):
+    # Count only pairs which were distinct among these same surviving entries.
+    def pairs(m):
+        return {(a,b) for i,a in enumerate(ids) for b in ids[i+1:]
+                if m[a]['familia']!=m[b]['familia']}
+    distinct=pairs(before)
+    merged=sorted(distinct-pairs(after))
+    return dict(pares_distintos=len(distinct),novas_fusoes=[list(pair) for pair in merged],
+                convergencia_pct=round(100*len(merged)/len(distinct),2) if distinct else None)
+
+def audit_revision(s):
+    ids=s['alive']
+    prev={k:s['mapa'][k] for k in ids}
+    fresh={k:dict(v,familia=family_key(v['familia'])) for k,v in stage_rows(s).items()}
+    initial=drift(prev,fresh,ids)
+    def lacks_reason(k):
+        return (fresh[k]['familia']!=prev[k]['familia'] or
+                (not fresh[k]['preservado'] and prev[k].get('preservado',True))) and not s['rascunhos'][k].get('motivo')
+    if s['stage']=='guardiao':
+        affected={k for pair in initial['novas_fusoes'] for k in pair
+                  if prev[k]['familia']!=fresh[k]['familia']}
+        s['risco']=[k for k in ids if k in affected or lacks_reason(k) or
+                    set(fresh[k]['alertas']) & {'falsa_diversidade','convergencia','abandono'}]
+        s['primeiro_mapa']=fresh
+        if s['risco']:
+            begin(s,'diferenciar')
+            return
+    # One attempt only. Keep the previous version if an unexplained change persists.
+    reverted=[]
+    for k in ids:
+        if lacks_reason(k) or (k in s['risco'] and not fresh[k]['viavel'] and prev[k]['viavel']):
+            fresh[k]=prev[k]
+            reverted.append(k)
+        else:
+            s['textos'][k]=s['rascunhos'][k]['revisao']
+    s['mapa'].update(fresh)
+    original={k:{'familia':s['familias_iniciais'][k]} for k in ids}
+    measures=dict(rodada=s['rnd']+1,etapa=s['revisao'],meta=GOALS.get(len(ids)),
+                  antes=diversity(prev),tentativa=drift(prev,s['primeiro_mapa'],ids),
+                  depois=diversity(fresh),acumulada=drift(original,fresh,ids),
+                  dna_preservado_pct=round(100*sum(v.get('preservado',True) for v in fresh.values())/len(ids),2),
+                  diferenciacao=s['risco'],revertidas=reverted,**drift(prev,fresh,ids))
+    s['diversidade']['revisoes'].append(measures)
+    del s['rascunhos'],s['primeiro_mapa'],s['risco']
+    phase=s.pop('revisao')
+    begin(s,'delphi1' if phase=='defesa' else
+          'delphi2' if phase=='delphi1' and len(s['cards'])==48 else 'notas')
+
+def cut_plan(s,h):
+    # The Guardião cannot give points. Appeals are decided by another blind judge.
+    rows={h['labels'][c]:v for c,v in h['rows'].items()}
+    rows.update(h['ajustes'])
+    scores={k:grade(s,v) for k,v in rows.items() if v['gravidade']!='fatal'}
+    ranked=sorted(scores,key=lambda k:(-scores[k],k))
+    n=len(s['alive'])
+    final=n<=3
+    quota=min(len(ranked),1 if final else max(3,n//2))
+    target=min(quota,GOALS.get(quota,quota))
+    family=lambda k:s['mapa'][k]['familia']
+    viable=lambda k:s['mapa'][k]['viavel'] and rows[k]['gravidade'] not in ('grave','fatal')
+    winners=ranked[:quota]
+    rescued=[]
+    if not final and winners:
+        floor=scores[winners[-1]]-1
+        # Prefer strong winners from different confrontations; keep a wildcard.
+        direct=[]
+        for k in ranked:
+            if len(direct)>=quota-1: break
+            if s['pairs'][k] not in direct and scores[k]>=floor and (viable(k) or k==ranked[0]):
+                direct.append(k)
+        winners=direct+[k for k in ranked if k not in direct][:quota-len(direct)]
+        winners.sort(key=ranked.index)
+        # Replace only a redundant seat, never the merit leader or a lone family.
+        for k in ranked:
+            if k in winners: continue
+            present=Counter(family(x) for x in winners)
+            if len(present)>=target or scores[k]<floor: break
+            if not viable(k) or family(k) in present: continue
+            victim=next((x for x in reversed(winners[1:]) if present[family(x)]>1),None)
+            if not victim: break
+            winners.remove(victim)
+            winners.append(k)
+            winners.sort(key=ranked.index)
+            rescued.append(k)
+    return ranked,scores,winners,rescued,target
+
+def decide(s):
+    h=next(h for h in reversed(s['history']) if h['stage']=='notas')
+    ranked,scores,winners,rescued,target=cut_plan(s,h)
+    family=lambda k:s['mapa'][k]['familia']
+    represented={family(k) for k in winners}
+    # At least one full Steelman per family that would disappear, before any cut.
+    missing={}
+    for k in ranked+[x for x in s['alive'] if x not in scores]:
+        if family(k) not in represented and family(k) not in h['defendidas']:
+            missing.setdefault(family(k),k)
+    if missing:
+        s['pendencia']=list(missing.values())
+        begin(s,'minoritaria')
+        return
+    h.update(ranking=ranked,scores=scores,meta=target,familias_ativas=len(represented))
+    if not ranked:
+        begin(s,'bloqueada')
+        return
+    final=len(s['alive'])<=3 or len(winners)==1
+    if not final:
+        # Reserve the last seat by merit when no extra family qualifies.
+        extra=rescued or winners[-1:]
+        h.update(protegidas=rescued,diretos=[k for k in winners if k not in extra],repescagem=extra)
+    s['alive']=ranked if final else winners
+    h['resgates']=[dict(proposta=k,rodada=h['rnd']+1,contribuicao=item.strip())
+                   for label,k in h['labels'].items() if k not in s['alive']
+                   for item in h['rows'][label]['aproveitar']]
+    if final:
+        s['diversidade']['finalistas']=diversity({k:s['mapa'][k] for k in ranked})
+        h['familias_ativas']=s['diversidade']['finalistas']['familias']
+        s['campea']=ranked[0]
+        s['opcoes']={'individual':s['textos'][s['campea']],'original':s['baseline']}
+        begin(s,'sintese')
+    else:
+        s['rnd']+=1
+        begin(s,'critica')
+
+def compare(s,h):
+    scores={k:grade(s,v) for k,v in stage_rows(s).items() if v['gravidade']!='fatal'}
+    tie='individual' if s['stage']=='duelo' else 'original'
+    ranking=sorted(scores,key=lambda k:(-scores[k],k!=tie))
+    h.update(scores=scores,ranking=ranking)
+    if s['stage']=='duelo':
+        s['ganho_sintese']=(round(scores['sintese']-scores['individual'],6) if len(scores)==2 else None)
+    if not ranking:
+        begin(s,'bloqueada')
+        return
+    s['escolha']=ranking[0]
+    begin(s,'comparar' if s['stage']=='duelo' and s['baseline'] else 'auditoria')
 
 def submit(s,batch):
     require_protocol(s)
@@ -316,7 +551,7 @@ def submit(s,batch):
         if phase=='proposta' and 'reserva' in v:
             check(isinstance(v['reserva'],str) and v['reserva'].strip(),'reserva vazia')
         if 'gravidade' in FIELDS[phase]: check(v['gravidade'] in LEVELS,'gravidade inválida')
-        if phase in ('notas','comparar'): grade(s,v)
+        if phase in SCORED: grade(s,v)
         if phase=='notas':
             picks=v.get('aproveitar')
             check(isinstance(picks,list) and len(picks)<=2 and all(
@@ -325,6 +560,7 @@ def submit(s,batch):
         if phase=='auditoria':
             check(type(v.get('aprovada')) is bool,'informe aprovada')
             validate_comprehension(v.get('compreensao'))
+    validate_round(s,{**s['rows'],**batch})
     if phase in MAPS:
         check_map(s,{**s['rows'],**batch})
     if phase=='divergencia':
@@ -353,6 +589,7 @@ def submit(s,batch):
     h=dict(stage=phase,rnd=s['rnd'],rows=s['rows'],labels=s['labels'],pairs=s['pairs'])
     s['history'].append(h)
     if phase=='proposta':
+        s['dna']={k:dna(r) for k,r in s['rows'].items()}
         s['ativas']={k:public_text(r) for k,r in s['rows'].items()}
         begin(s,'mapa')
     elif phase in MAPS:
@@ -360,57 +597,58 @@ def submit(s,batch):
     elif phase=='divergencia':
         s['ativas'].update({k:public_text(r) for k,r in s['rows'].items()})
         begin(s,'remapa')
-    elif phase in ('critica','defesa','delphi1','delphi2'):
-        begin(s,{'critica':'defesa','defesa':'delphi1',
-                 'delphi1':'delphi2' if len(s['cards'])==48 else 'notas','delphi2':'notas'}[phase])
-    elif phase in ('notas','comparar'):
-        scores={s['labels'][k]:grade(s,v) for k,v in s['rows'].items() if v['gravidade']!='fatal'}
-        ranked=sorted(scores,key=lambda x:(-scores[x],x!='original',x))
-        h.update(scores=scores,ranking=ranked)
-        if not ranked: begin(s,'bloqueada')
-        elif phase=='comparar':
-            s['winner']=ranked[0]
-            begin(s,'fim')
-        elif len(s['alive'])<=3:
-            s['alive']=ranked
-            begin(s,'sintese')
-        else:
-            # One spot reserved for the highest ranked remaining candidate.
-            quota=max(3,len(s['alive'])//2)
-            protected=protect_families(s,ranked,scores,quota)
-            winners=protected.copy()
-            h['protegidas']=protected
-            for x in ranked:
-                if x not in winners and s['pairs'][x] not in winners and len(winners)<quota-1: winners.append(x)
-            extra=[x for x in ranked if x not in winners][:quota-len(winners)]
-            h.update(diretos=winners,repescagem=extra)
-            s['alive']=winners+extra
-            s['rnd']+=1
-            begin(s,'critica' if len(s['alive'])>1 else 'sintese')
-        if phase=='notas' and ranked:
-            h['familias_ativas']=len({s['mapa'][x]['familia'] for x in s['alive']})
-            h['resgates']=[dict(proposta=proposal, rodada=h['rnd']+1, contribuicao=item.strip())
-                           for label,proposal in h['labels'].items() if proposal not in s['alive']
-                           for item in h['rows'][label].get('aproveitar',[])]
-    elif phase in ('sintese','correcao'): begin(s,'auditoria')
+    elif phase=='critica':
+        begin(s,'defesa')
+    elif phase in REVISIONS:
+        s['rascunhos']=dict(s['rows'])
+        s['revisao']=phase
+        begin(s,'guardiao')
+    elif phase=='diferenciar':
+        s['rascunhos'].update(s['rows'])
+        begin(s,'rechecagem')
+    elif phase in GUARDS:
+        audit_revision(s)
+    elif phase=='notas':
+        h.update(ajustes={},defendidas=[])
+        decide(s)
+    elif phase=='minoritaria':
+        cut=next(x for x in reversed(s['history']) if x['stage']=='notas')
+        rows=stage_rows(s)
+        cut['defendidas'].extend(s['mapa'][k]['familia'] for k in rows)
+        eligible=cut_plan(s,cut)[1]
+        s['pendencia']=[k for k,v in rows.items() if v['subestimada'] and k in eligible]
+        if s['pendencia']: begin(s,'recurso')
+        else: decide(s)
+    elif phase=='recurso':
+        cut=next(x for x in reversed(s['history']) if x['stage']=='notas')
+        cut['ajustes'].update(stage_rows(s))
+        decide(s)
+    elif phase=='sintese':
+        s['opcoes']['sintese']=s['rows']['final']['texto']
+        begin(s,'duelo')
+    elif phase in ('duelo','comparar'):
+        compare(s,h)
+    elif phase=='correcao':
+        s['opcoes'][s['escolha']]=s['rows']['final']['texto']
+        begin(s,'duelo' if s['escolha']=='sintese' else 'auditoria')
     elif phase=='auditoria':
         audit=s['rows']['final']
+        h['avaliada']=s['escolha']
         results={case['resultado'] for case in audit['compreensao']}
         if not audit['aprovada'] or 'falhou' in results: begin(s,'correcao')
         elif 'inconclusivo' in results: begin(s,'auditoria')
-        elif s['baseline']: begin(s,'comparar')
         else:
-            s['winner']='sintese'
+            s['winner']=s['escolha']
             begin(s,'fim')
 
 def solution(s):
-    return next(h['rows']['final']['texto'] for h in reversed(s['history']) if h['stage'] in ('sintese','correcao'))
+    return s['opcoes'][s['escolha']]
 
 def proposal_slots(s):
     ids=s['alive'][:s['controle']] if len(s['rows'])<s['controle'] else s['alive']
     return [k for k in ids if k not in s['rows']]
 
-def brief(s,limit=None):
+def brief(s,limit=None,slot=None):
     require_protocol(s)
     phase=s['stage']
     if limit is not None:
@@ -419,13 +657,33 @@ def brief(s,limit=None):
     pending=[k for k in targets(s) if k not in s['rows']]
     out=dict(etapa=phase,rodada=s['rnd']+1,pendentes=pending,tarefa=s['task'],pesos=s['weights'],
              campos=FIELDS.get(phase,''))
+    if slot is not None:
+        check(phase in REVISIONS+('diferenciar','critica','divergencia') and slot in pending,
+              'vaga inválida ou não pendente')
+        pending=[slot]
+        out['pendentes']=pending
+    elif phase in REVISIONS+('diferenciar',):
+        out['acesso']='Consulte next --vaga ID para cada autor, nunca envie o lote inteiro.'
+        pending=[]
     if phase=='proposta':
         out.update(lote=len(s['lotes'])+1, faltam=len(pending),
                    regra='Um agente novo por ID; origem = ID da instância, isolado = true.')
         out['campos']+=' isolado via'
         pending=proposal_slots(s)[:limit]
         out['pendentes']=pending
-    if phase in ('notas','comparar'): out['campos']+=' notas'
+    if phase in SCORED: out['campos']+=' notas'
+    if phase in GUARDS:
+        out['campos']+=' viavel preservado alertas'
+        out['alertas_permitidos']=list(RISKS)
+        out['regra']='Audite o mecanismo e o DNA. Preserve a chave se não mudou o mecanismo. Não pontue.'
+    if phase=='minoritaria': out['campos']+=' subestimada'
+    if phase in REVISIONS: out['opcional']='motivo (obrigatório para trocar o mecanismo)'
+    if phase=='critica':
+        out['campos']+=' neutra'
+        out['regra']='Somente falha e teste neutro. Sem receitas, propostas ou códigos de rivais. foco = chave de pesos.'
+    if phase.startswith('delphi'):
+        out['feedback']=dict(Counter(v['foco'] for v in past(s,'critica').values()))
+        out['regra']='Envie a cada autor apenas sua ficha e a contagem de problemas por critério.'
     if phase=='notas': out['campos']+=' aproveitar'
     if phase=='auditoria': out['campos']+=' aprovada compreensao'
     if phase in MAPS:
@@ -436,6 +694,10 @@ def brief(s,limit=None):
         if phase in ('steelman','remapa'):
             out['catalogo']={m['familia']:m['mecanismo'] for m in s['mapa'].values()}
     if phase=='sintese':
+        out['campea']=s['campea']
+        out['ordem_finalistas']=s['alive'][:]
+        out['minoritaria']=[dict(proposta=h['labels'][q],contribuicao=v['steelman'],condicao=v['condicao'])
+                            for h in s['history'] if h['stage']=='minoritaria' for q,v in h['rows'].items()]
         out['steelmans_pre_corte']=[]
         if s['colisoes']:
             audit=next(h for h in s['history'] if h['stage']=='steelman')
@@ -456,26 +718,45 @@ def brief(s,limit=None):
                              if 4*s['diversidade']['apos_steelman']['distribuicao'][m['familia']]>len(s['cards'])}),
                          missao='Mude o mecanismo, não o nome. Preserve requisitos. Sem alternativa defensável, mantenha e justifique.')
         elif phase=='critica':
-            x=s['pairs'][k]
-            jobs[k]=s['ativas'][x]['tese'] if not s['rnd'] else past(s,'delphi2' if len(s['cards'])==48 else 'delphi1')[x]['revisao']
-        elif phase=='defesa':
-            jobs[k]=dict(texto=s['ativas'][k]['tese'] if not s['rnd'] else past(s,'delphi2' if len(s['cards'])==48 else 'delphi1')[k]['revisao'],
-                         criticas=[v for x,v in past(s,'critica').items() if s['pairs'][x]==k])
-        elif phase.startswith('delphi'): jobs[k]=s['history'][-1]['rows'][k]['revisao']
-        elif phase=='notas': jobs[k]=s['history'][-1]['rows'][s['labels'][k]]['revisao']
-        elif phase=='sintese': jobs[k]=[past(s,'delphi2' if len(s['cards'])==48 else 'delphi1')[x]['revisao'] for x in s['alive']]
+            jobs[k]=s['textos'][s['pairs'][k]]
+        elif phase in REVISIONS or phase=='diferenciar':
+            jobs[k]=dict(texto=s['textos'][k],dna=s['dna'][k],nucleo=s['nucleos'][k])
+            if phase=='defesa':
+                jobs[k]['criticas']=[{f:v[f] for f in ('objecao','teste','gravidade')}
+                    for x,v in past(s,'critica').items() if s['pairs'][x]==k]
+            if phase=='diferenciar':
+                jobs[k].update(tentativa=s['rascunhos'][k]['revisao'],
+                               missao='Diferencie sem copiar, retome seu mecanismo ou justifique a mudança.')
+        elif phase in GUARDS:
+            x=s['labels'][k]
+            jobs[k]=dict(dna=s['dna'][x],nucleo=s['nucleos'][x],anterior=s['textos'][x],
+                         familia_anterior=s['mapa'][x]['familia'],revisao=s['rascunhos'][x]['revisao'],
+                         motivo=s['rascunhos'][x].get('motivo',''))
+            if phase=='rechecagem':
+                jobs[k]['familia_tentativa']=s['primeiro_mapa'][x]['familia']
+                jobs[k]['tentativa']=past(s,s['revisao'])[x]['revisao']
+        elif phase=='notas':
+            jobs[k]=s['textos'][s['labels'][k]]
+        elif phase=='minoritaria':
+            x=s['labels'][k]
+            jobs[k]=dict(texto=s['textos'][x],dna=s['dna'][x])
+        elif phase=='recurso':
+            x=s['labels'][k]
+            review=s['history'][-1]
+            defense=next(v for q,v in review['rows'].items() if review['labels'][q]==x)
+            jobs[k]=dict(texto=s['textos'][x],contraprova={f:defense[f] for f in ('steelman','evidencia','condicao')})
+        elif phase=='sintese': jobs[k]=[s['textos'][x] for x in s['alive']]
         elif phase=='auditoria': jobs[k]=solution(s)
         elif phase=='correcao': jobs[k]=[solution(s),past(s,'auditoria')[k]]
-        elif phase=='comparar': jobs[k]=s['baseline'] if s['labels'][k]=='original' else solution(s)
-    if phase.startswith('delphi'): out['feedback']=shuffle(s,list(s['history'][-1]['rows'].values()))
-    if phase=='fim': out['resultado']=s['baseline'] if s['winner']=='original' else solution(s)
+        elif phase in ('duelo','comparar'): jobs[k]=s['opcoes'][s['labels'][k]]
+    if phase=='fim': out['resultado']=solution(s)
     out['trabalhos']=jobs
     return out
 
 def summary(s):
     proposals=next((h['rows'] for h in s['history'] if h['stage']=='proposta'),s['rows'] if s['stage']=='proposta' else {})
     origins=[v['origem'] for v in proposals.values()]
-    legacy=s.get('version')!=41 or 'lotes' not in s
+    legacy=s.get('version')!=42 or 'lotes' not in s
     n=len(s['cards'])
     distinct=None if legacy else len({agent_key(o) for o in origins})
     return dict(versao=VERSION,atualizacao=UPDATED,modo=n,recebidas=len(origins),
@@ -485,8 +766,11 @@ def summary(s):
                 lotes=None if legacy else [len(ids) for ids in s['lotes']],
                 origens_declaradas=sorted(set(origins)),
                 locais=origins.count('local'),etapa=s['stage'],ativos=s['alive'],vencedor=s.get('winner'),
-                cortes=[{k:v for k,v in h.items() if k not in ('rows','labels','pairs','resgates')}
-                        for h in s['history'] if 'ranking' in h])
+                campea=s.get('campea'),ganho_sintese=s.get('ganho_sintese'),
+                comparacoes=[dict(etapa=h['stage'],notas=h['scores'],ordem=h['ranking'])
+                             for h in s['history'] if h['stage'] in ('duelo','comparar')],
+                cortes=[{k:v for k,v in h.items() if k not in ('rows','labels','pairs','resgates','ajustes')}
+                        for h in s['history'] if h['stage']=='notas' and 'ranking' in h])
 
 def unique(items):
     obj=dict(items)
@@ -509,7 +793,9 @@ def main():
     parser.add_argument('--seed',type=int)
     parser.add_argument('--stage')
     parser.add_argument('--lote',type=int,help='limite de novas propostas exibidas por next')
+    parser.add_argument('--vaga',help='ficha isolada de um único participante em next')
     args=parser.parse_args()
+    check(args.vaga is None or args.action=='next','use --vaga somente com next')
     check(args.lote is None or args.action=='next','use --lote somente com next')
     os.umask(0o077)
     if args.action!='init': check(os.path.isfile(args.db),'base ausente')
@@ -528,7 +814,7 @@ def main():
                 check(args.stage==str(len(s['history']))+'-'+s['stage'],'etapa incorreta, consulte next')
                 submit(s,data)
                 db.execute('UPDATE arena SET state=?',(json.dumps(s),))
-    result=s if args.action=='export' else brief(s,args.lote) if args.action=='next' else summary(s)
+    result=s if args.action=='export' else brief(s,args.lote,args.vaga) if args.action=='next' else summary(s)
     if args.action!='export': result['token']=str(len(s['history']))+'-'+s['stage']
     print(json.dumps(result,ensure_ascii=False,indent=2))
 
