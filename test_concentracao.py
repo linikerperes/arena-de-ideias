@@ -84,9 +84,11 @@ class ConcentrationTests(unittest.TestCase):
 
     def test_justified_substitute_and_no_reconcentration(self):
         s=mapped()
-        a.submit(s,group(s,['C01','C02','C03','C04','C05','C06']))
+        rows=group(s,['C01','C02','C03','C04','C05','C06'])
+        next(rows[c] for c,k in s['labels'].items() if k=='C01')['forca']=9
+        a.submit(s,rows)
         steel(s)
-        self.assertEqual(len(s['repetidas']),5)
+        self.assertEqual(s['repetidas'],['C02','C03','C04','C05','C06'])
         rows=batch(s)
         for k,v in rows.items():
             v.update(tese='revisada '+k,origem='independent',substituto=True)

@@ -150,7 +150,9 @@ class TestDiversity(unittest.TestCase):
         a.submit(s,rows)
         a.submit(s,batch(s))
         self.assertNotIn('exclusiva',json.dumps(a.brief(s)))
-        a.submit(s,group(s,['C01','C02']))
+        rows=group(s,['C01','C02'])
+        next(rows[c] for c,k in s['labels'].items() if k=='C01')['forca']=9
+        a.submit(s,rows)
         steel(s)
         jobs=a.brief(s)['trabalhos']
         self.assertEqual(list(jobs),['C02'])

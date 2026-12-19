@@ -3,7 +3,7 @@ import argparse, json, math, os, random, re, secrets, sqlite3, sys, unicodedata
 
 from collections import Counter
 
-VERSION = '4.2.0'
+VERSION = '4.2.1'
 UPDATED = '2026-12-19'
 
 # These are starting constraints, never the semantic clusters used for scoring.
@@ -100,6 +100,12 @@ def shuffle(s,items):
     a=list(items)
     random.Random(str(s['seed'])+s['stage']+str(s['rnd'])).shuffle(a)
     return a
+
+def lots(s,rnd):
+    # Tie-break draw: fixed by seed and round, so a resumed cut never changes.
+    ids=list(s['cards'])
+    random.Random(f"{s['seed']}empate{rnd}").shuffle(ids)
+    return {k:i for i,k in enumerate(ids)}
 
 def begin(s,stage):
     s.update(stage=stage,rows={},labels={})
@@ -280,7 +286,8 @@ def finish_map(s):
         report['apos_steelman']=diversity(mapped)
         # Keep the strongest viable representative. No family count target.
         keep={}
-        for slot in sorted(mapped,key=lambda x:(not mapped[x]['viavel'],-mapped[x]['forca'],x)):
+        draw=lots(s,s['rnd'])
+        for slot in sorted(mapped,key=lambda x:(not mapped[x]['viavel'],-mapped[x]['forca'],draw[x])):
             keep.setdefault(mapped[slot]['familia'],slot)
         s['repetidas']=[x for x in s['alive'] if x not in keep.values()]
         report['encaminhadas']=len(s['repetidas'])
@@ -291,7 +298,8 @@ def finish_map(s):
     if s['repetidas']:
         originals=past(s,'proposta')
         counts=Counter(r['familia'] for r in s['mapa'].values())
-        for x in sorted(s['repetidas'],key=lambda k:(-mapped[k]['forca'],k)):
+        draw=lots(s,s['rnd'])
+        for x in sorted(s['repetidas'],key=lambda k:(-mapped[k]['forca'],draw[k])):
             old=s['mapa'][x]
             new=mapped[x]
             # Do not move congestion from one family to another.
@@ -365,7 +373,11 @@ def validate_round(s,rows):
             check(v['foco'] in s['weights'],'foco fora da rubrica')
             check(v.get('neutra') is True,'confirme a revisão neutra da crítica')
             msg=family_key(v['objecao']+' '+v['teste'])
-            check(not re.search(r'\b[cmpgr]\d{2,}\b',msg),'crítica identifica proposta')
+            # Critics only see C IDs. Other codes need context: p95 and G20 are ordinary words.
+            named=[c for c in re.findall(r'\bc\d{2}\b',msg) if c.upper() in s['cards']]
+            named+=re.findall(r'\b(?:propostas?|fichas?|vagas?|rival|rivais|candidat[ao]s?|competidor(?:a|as|es)?)'
+                              r'\s+([mpgr]\d{2})\b',msg)
+            check(not named,'crítica identifica proposta: descreva a falha sem citar '+', '.join(named).upper())
             check(not re.search(r'\b(copie|imite|replique|adote)\b|como (?:o |a )?rival',msg),
                   'crítica prescreve solução')
             check(len(v['steelman'].strip())<8 or family_key(v['steelman']) not in msg,
@@ -458,7 +470,8 @@ def cut_plan(s,h):
     rows={h['labels'][c]:v for c,v in h['rows'].items()}
     rows.update(h['ajustes'])
     scores={k:grade(s,v) for k,v in rows.items() if v['gravidade']!='fatal'}
-    ranked=sorted(scores,key=lambda k:(-scores[k],k))
+    draw=lots(s,h['rnd'])
+    ranked=sorted(scores,key=lambda k:(-scores[k],draw[k]))
     n=len(s['alive'])
     final=n<=3
     quota=min(len(ranked),1 if final else max(3,n//2))

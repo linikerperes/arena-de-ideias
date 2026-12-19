@@ -1,6 +1,6 @@
-# Arena de Ideias 4.2.0
+# Arena de Ideias 4.2.1
 
-**Última atualização: 19/12/2026** · [Baixar esta versão](https://github.com/linikerperes/arena-de-ideias/releases/tag/v4.2.0)
+**Última atualização: 19/12/2026** · [Baixar esta versão](https://github.com/linikerperes/arena-de-ideias/releases/tag/v4.2.1)
 
 Compare soluções com critérios claros e descubra quando a recomendação mudaria.
 
@@ -8,6 +8,11 @@ Compare soluções com critérios claros e descubra quando a recomendação muda
 | --- | ---: | --- |
 | Arena, avalie minha proposta | 24 | 24 → 12 → 6 → 3 |
 | Arena Pro, compare esses planos | 48 | 48 → 24 → 12 → 6 → 3 |
+
+## Correções da 4.2.1
+
+- **Críticas com termos comuns são aceitas.** Expressões como “latência p95” e “G20” não são mais confundidas com o código de uma proposta. Citar o ID de um concorrente continua proibido.
+- **Empate por sorteio.** Notas iguais não favorecem mais as primeiras vagas. O sorteio usa a semente e a rodada, então retomar o torneio não muda o resultado.
 
 ## O que muda na 4.2
 
