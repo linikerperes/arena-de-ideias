@@ -313,3 +313,45 @@ class TestPreservacao(unittest.TestCase):
             with self.assertRaises(ValueError):
                 a.submit(s,{'C01':dict(r['C01'],objecao=bad,steelman='Contraprova por formulário')})
             self.assertFalse(s['rows'])
+
+    def test_common_terms_are_not_proposal_ids(self):
+        for pro in (False,True):
+            base=reach(fixture('teste',pro),'critica')
+            for text in ('Latência p95 acima de 200 ms','Ignora a meta do G20','Compila só em C99','Falha no R10 e no M3'):
+                s=cycle(base)
+                a.submit(s,{'C01':dict(batch(s)['C01'],objecao=text)})
+                self.assertEqual(list(s['rows']),['C01'])
+            for text in ('C02 resolve isso','pior que a c24','A proposta P03 resolve isso','perde para o rival G07'):
+                s=cycle(base)
+                with self.assertRaisesRegex(ValueError,'identifica proposta'):
+                    a.submit(s,{'C01':dict(batch(s)['C01'],objecao=text)})
+                self.assertFalse(s['rows'])
+
+    def test_ties_are_drawn_not_ordered_by_id(self):
+        firsts,kept=set(),set()
+        for seed in range(12):
+            s=reach(fixture('teste',seed=seed),'notas')
+            a.submit(s,batch(s))
+            cut=next(h for h in s['history'] if h['stage']=='notas')
+            order=a.cut_plan(s,cut)[0]
+            self.assertEqual(order,a.cut_plan(cycle(s),cut)[0])  # Same draw after resuming.
+            self.assertNotEqual(order,sorted(order))
+            firsts.add(order[0])
+            s=reach(fixture('teste',seed=seed),'mapa')
+            rows=batch(s)
+            for r in rows.values():r['familia']='via'
+            a.submit(s,rows)
+            rows=batch(s)
+            for r in rows.values():r.update(familia='via',auditor='second-reviewer')
+            a.submit(s,rows)
+            kept.update(set(s['alive'])-set(s['repetidas']))
+        self.assertGreater(len(firsts),4)
+        self.assertGreater(len(kept),4)
+        self.assertNotEqual(a.lots(s,0),a.lots(s,1))
+
+    def test_merit_beats_the_draw(self):
+        for seed in range(6):
+            s=reach(fixture('teste',seed=seed),'notas')
+            a.submit(s,scored(s,{'C17':8.1}))
+            cut=next(h for h in s['history'] if h['stage']=='notas')
+            self.assertEqual(a.cut_plan(s,cut)[0][0],'C17')
