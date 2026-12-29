@@ -177,3 +177,7 @@ A diversidade efetiva é o inverso de Simpson: **N² / soma dos quadrados dos ta
 O motor local registra etapas em SQLite, calcula notas e organiza confrontos, repescagem e auditoria. O coordenador confere as instâncias no aplicativo. A regra de autoria vale também sem o motor Python. Os testes usam dados fictícios. Não publique bases que contenham informações da tarefa.
 
 A instalação local não altera contas na nuvem. O uso pelo navegador ou celular requer a configuração da skill no respectivo serviço.
+
+## Licença
+
+[MIT](LICENSE). Você pode usar, alterar e redistribuir, inclusive em trabalho pago, mantendo o aviso de autoria.
